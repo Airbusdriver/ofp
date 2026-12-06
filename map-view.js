@@ -151,6 +151,7 @@ export async function bindMap(root, M, ms, hooks) {
     const [x, y] = P(a.lat, a.lon), worst = a.cnt.rel ? 'rel' : a.cnt.rev ? 'rev' : 'exc';
     const g = S('g', { 'data-sel': `A:${a.icao}` });
     g.append(S('circle', { cx: x, cy: y, r: 14, class: 'mp-hit' }), S('rect', { x: x, y: y, width: 1, height: 1, class: `mp-ap a-${a.cnt.rel || a.cnt.rev ? worst : 'none'}` }));
+    markers.push({ el: g.firstChild, r: 14 }); // 누르는 영역도 확대와 상관없이 화면 14px로 (예전엔 지도 단위 14°라 주변 도형 클릭을 가로막았다)
     gPts.appendChild(g); return { a, x, y, g, sq: g.lastChild };
   });
 
@@ -302,7 +303,7 @@ export async function bindMap(root, M, ms, hooks) {
     if (id.startsWith('W:')) {
       const p = M.pts[+id.slice(2)]; if (!p) return;
       det.innerHTML = `<div class="mp-dh"><b>${esc(p.name)}</b> <span class="note">${p.bdry ? 'FIR 경계' : '경로 지점'}</span></div>
-        <div class="note">${esc(ll(p.lat, p.lon))}${p.fl != null ? ` · FL${String(p.fl).padStart(3, '0')}` : ''}${p.eto != null ? ` · ETO ${esc(M.z(p.eto))}Z` : ''}${p.fir ? ` · ${esc(p.fir)}` : ''}</div>`;
+        <div class="note">${esc(ll(p.lat, p.lon))}${p.fl != null ? ` · FL${String(p.fl).padStart(3, '0')}` : ''}${p.eto != null ? ` · ETO ${esc(M.z(p.eto))}` : ''}${p.fir ? ` · ${esc(p.fir)}` : ''}</div>`;
     } else if (id.startsWith('A:')) {
       const a = M.airports.find(x => x.icao === id.slice(2)); if (!a) return;
       const ko = { DEP: '출발', DEST: '도착', ALTN: '교체' }[a.role];
