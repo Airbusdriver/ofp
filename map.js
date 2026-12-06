@@ -58,7 +58,29 @@ export function buildMap(R) {
       else if (s.type === 'polygon' || s.type === 'line') shapes.push({ ...base, type: s.type, pts: fixPts(s.pts) });
     });
   }
-  const noShape = notams.filter(n => (n.sect === 'FIR' || n.sect === 'ENR') && n.a.status !== 'excluded' && !(n.a.shapes || []).length).length;
+  // 4b) 좌표가 없는 NOTAM — 본문의 지점·항로 이름이 navlog와 맞은 것은 그 지점(고리)·항로 구간(점선)으로 표시한다. navlog에 없는 이름은 그리지 않고 unresolved에 적는다
+  const idxOf = nm => pts.findIndex(p => p.name === nm);
+  const legLine = (i, j) => { const out = []; for (let k = i; k < j; k++) { const a = pts[k], b = pts[k + 1], A = [a.lat, a.lon], B = [b.lat, b.lon], n = Math.max(1, Math.ceil(distNM(A, B) / 60)); for (let q = 0; q < n; q++) { const g = interpGC(A, B, q / n); out.push([g[0], unwrapTo(g[1], q === 0 ? a.lon : out[out.length - 1][1])]); } } out.push([pts[j].lat, pts[j].lon]); return out; };
+  let noShape = 0;
+  for (const n of notams) {
+    if ((n.sect !== 'FIR' && n.sect !== 'ENR') || n.a.status === 'excluded' || (n.a.shapes || []).length) continue;
+    const marks = [], segs = [], names = [], unresolved = [], seenM = new Set(), seenS = new Set();
+    for (const h of n.a.hits || []) {
+      if (h.kind === '지점' || h.kind === '항행시설') {
+        const nm = String(h.id).replace(/\(.*$/, ''), i = idxOf(nm);
+        if (i < 0) { if (!unresolved.includes(nm)) unresolved.push(nm); continue; }
+        if (seenM.has(nm)) continue; seenM.add(nm); marks.push({ name: nm, c: [pts[i].lat, pts[i].lon] }); names.push(nm);
+      } else if (h.kind === '항로' && h.seg) {
+        const [a, b] = h.seg.split('-'), ia = idxOf(a), ib = idxOf(b), key = h.id + ':' + h.seg;
+        if (ia < 0 || ib < 0 || ia === ib) { const lbl = `${String(h.id).replace(/\(.*$/, '')} ${h.seg}`; if (!unresolved.includes(lbl)) unresolved.push(lbl); continue; }
+        if (seenS.has(key)) continue; seenS.add(key);
+        segs.push({ id: String(h.id).replace(/\(.*$/, ''), from: a, to: b, pts: legLine(Math.min(ia, ib), Math.max(ia, ib)) }); names.push(`${String(h.id).replace(/\(.*$/, '')} ${a}-${b}`);
+      }
+    }
+    if (!marks.length && !segs.length) { noShape++; continue; }
+    const first = [...marks.map(m => idxOf(m.name)), ...segs.map(s => Math.min(idxOf(s.from), idxOf(s.to)))].filter(i => i >= 0).sort((x, y) => x - y)[0];
+    shapes.push({ id: `${n.key}#n`, key: n.key, notamId: n.id, loc: n.loc, status: n.a.status, type: 'named', marks, segs, names, unresolved, minNM: null, eto: first != null && ctx.eto ? ctx.eto(pts[first].cum) : null, nearName: first != null ? pts[first].name : '' });
+  }
 
   // 5) 처음 화면 범위 — 항로와 공항만 (멀리 떨어진 NOTAM 도형이 화면을 끌고 가지 않게)
   const fit = [...pts, ...airports].map(p => [p.lat, p.lon]);
