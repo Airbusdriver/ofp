@@ -324,7 +324,8 @@ function mapDetail(id) {
   const n = state.R.notams.find(x => x.key === s.key); if (!n) return '';
   if (n._Ir !== state.R) { n._I = interpret(n, state.R.ctx); n._Ir = state.R; }
   const I = n._I, a = n.a;
-  const near = s.minNM == null ? '' : `경로 최근접 ${s.minNM === 0 ? '구역 통과' : s.minNM + 'NM'}${s.nearName ? ` (${s.nearName} 부근)` : ''}${s.eto != null ? ` · 그 지점 ETO ${fmtZ(s.eto, false)}Z` : ''}`;
+  const nameBased = s.type === 'named' ? `좌표 없음 — 본문의 이름으로 표시: ${s.names.join(', ')}${s.unresolved.length ? ` · 지도에 못 그린 이름(navlog에 없음): ${s.unresolved.join(', ')}` : ''}` : '';
+  const near = nameBased || s.minNM == null ? nameBased : `경로 최근접 ${s.minNM === 0 ? '구역 통과' : s.minNM + 'NM'}${s.nearName ? ` (${s.nearName} 부근)` : ''}${s.eto != null ? ` · 그 지점 ETO ${fmtZ(s.eto, false)}Z` : ''}`;
   const meta = I.meta.filter(([k]) => ['유효기간', '고도', '본 비행'].includes(k));
   const why = [...a.reasons.map(r => `<span class="chip">${esc(r)}</span>`), ...a.excl.map(r => `<span class="chip x">${esc(r)}</span>`), ...a.notes.map(r => `<span class="chip nt">${esc(r)}</span>`)].join('');
   return `<div class="mp-dh"><span class="pill p-${a.status}">${STATUS_KO[a.status]}</span> <b>${esc(n.loc)} ${esc(n.id)}</b> <span class="note">${esc(CAT_KO[n.cat] || n.cat)}</span></div>

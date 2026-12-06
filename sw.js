@@ -1,5 +1,5 @@
 // 오프라인 캐시 — 파일을 바꾸면 VERSION을 올리세요
-const VERSION = 'nf-v1.20.1';
+const VERSION = 'nf-v1.21.0';
 const FILES = ['./', './index.html', './app.js', './core.js', './interp.js', './decode.js', './literal.js', './trfile.js', './route.js', './route-view.js', './fuel.js', './fuel-view.js', './init.js', './init-view.js', './mel.js', './mel-view.js', './wx.js', './wx-view.js', './edto.js', './edto-view.js', './refile.js', './refile-view.js', './sr.js', './sr-view.js', './depclimb.js', './airnames.js', './map.js', './map-view.js', './mapdata/manifest.js', './mapdata/land-110.js', './mapdata/land-50.js', './mapdata/lakes-50.js', './mapdata/borders-50.js', './pdf.min.mjs', './pdf.worker.min.mjs',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });

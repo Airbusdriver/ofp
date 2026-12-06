@@ -70,9 +70,9 @@ export function renderMap(M, ms) {
       <div class="mp-ctl"><button type="button" id="mpIn" aria-label="확대">＋</button><button type="button" id="mpOut" aria-label="축소">－</button><button type="button" id="mpFit" aria-label="항로 전체 보기" title="항로 전체 보기">⌖</button></div>
       <div class="mp-info" id="mpInfo"></div>
     </div>
-    <div class="mp-leg"><span><i class="lg lg-route"></i>항로</span><span><i class="lg lg-rel"></i>관련</span><span><i class="lg lg-rev"></i>검토</span><span><i class="lg lg-exc"></i>제외</span><span><i class="lg lg-fir"></i>FIR 경계</span></div>
+    <div class="mp-leg"><span><i class="lg lg-route"></i>항로</span><span><i class="lg lg-rel"></i>관련</span><span><i class="lg lg-rev"></i>검토</span><span><i class="lg lg-exc"></i>제외</span><span><i class="lg lg-nm"></i>이름 기준(좌표 없음)</span><span><i class="lg lg-fir"></i>FIR 경계</span></div>
     <div id="mpDetail" class="panel mp-detail"></div>
-    <p class="note">지도에는 NOTAM 본문에서 좌표가 읽힌 것만 그려집니다${M.noShape ? ` (관련·검토 중 좌표가 없어 지도에 없는 NOTAM ${M.noShape}건)` : ''}. 지점·항로 이름으로 관련된 NOTAM은 경로·FIR 탭에서 확인하세요. 도형 꼭짓점 사이는 직선으로 그리며, 항로 선은 지점 사이를 대권으로 이었습니다. 참고용이며 항법에는 사용하지 마세요.</p>
+    <p class="note">지도에는 NOTAM 본문의 좌표로 도형을 그리고, 좌표가 없으면 본문의 지점·항로 이름이 navlog와 맞는 곳에 고리·점선으로 표시합니다(이름 기준은 정확한 범위가 아니라 해당 지점·항로 구간입니다)${M.noShape ? `. 지도에 그릴 수 없는 관련·검토 NOTAM ${M.noShape}건은 경로·FIR 탭에서 확인하세요` : ''}. 도형 꼭짓점 사이는 직선으로 그리며, 항로 선은 지점 사이를 대권으로 이었습니다. 참고용이며 항법에는 사용하지 마세요.</p>
     <p class="note" id="mpCredit"></p>
   </div>`;
 }
@@ -128,6 +128,10 @@ export async function bindMap(root, M, ms, hooks) {
       el = S('g', { 'data-sel': s.id, 'data-st': SKEY[s.status] });
       el.append(S('circle', { cx: x, cy: y, r: 8, class: 'mp-hit' }), S('circle', { cx: x, cy: y, r: 5, class: `mp-dot s-${SKEY[s.status]}` }));
       markers.push({ el: el.firstChild, r: 12 }, { el: el.lastChild, r: 5 });
+    } else if (s.type === 'named') { // 좌표 없음 — 본문의 지점·항로 이름으로 navlog 위치에 표시
+      el = S('g', { 'data-sel': s.id, 'data-st': SKEY[s.status] });
+      for (const sg of s.segs) { const d = 'M' + sg.pts.map(([la, lo]) => { const [x, y] = P(la, lo); return `${f3(x)} ${f3(y)}`; }).join('L'); el.append(S('path', { d, class: cls + ' ln nm' }), S('path', { d, class: 'mp-hit ln' })); }
+      for (const m of s.marks) { const [x, y] = P(m.c[0], m.c[1]); el.append(S('circle', { cx: x, cy: y, r: 11, class: 'mp-hit' }), S('circle', { cx: x, cy: y, r: 7, class: `mp-ring s-${SKEY[s.status]}` })); markers.push({ el: el.lastChild.previousSibling, r: 13 }, { el: el.lastChild, r: 7 }); }
     } else {
       const d = s.pts.map(([la, lo]) => { const [x, y] = P(la, lo); return `${f3(x)} ${f3(y)}`; }).join('L');
       el = S('g', { 'data-sel': s.id, 'data-st': SKEY[s.status] });
