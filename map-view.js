@@ -88,6 +88,7 @@ export async function bindMap(root, M, ms, hooks) {
   svg.setAttribute('class', 'mp-svg');
   const sea = S('rect', { x: 0, y: 0, width: W, height: H, class: 'mp-sea' });
   const vp = S('g'), gBase = S('g'), gGrat = S('g'), gFir = S('g'), gShp = S('g'), gRoute = S('g'), gPts = S('g'), gLbl = S('g');
+  for (const g of [gBase, gGrat, gFir, gLbl]) g.style.pointerEvents = 'none'; // 매 프레임 다시 만드는 층이 터치 대상이 되면, 손가락이 닿은 요소가 사라져 pointerup이 유실된다(iPad에서 먹통)
   vp.append(gBase, gGrat, gFir, gShp, gRoute, gPts, gLbl);
   svg.append(sea, vp);
   box.insertBefore(svg, box.firstChild);
@@ -160,7 +161,12 @@ export async function bindMap(root, M, ms, hooks) {
   const niceStep = k => [0.5, 1, 2, 5, 10, 20, 30, 45].find(s => s * k >= 70) || 90;
   let pend = false;
   const schedule = () => { if (!pend) { pend = true; requestAnimationFrame(() => { pend = false; refresh(); }); } };
-  const baseUse = (id, cls) => [-360, 0, 360].map(dx => { const u = S('use', { href: '#' + id, x: dx, class: cls }); u.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', '#' + id); return u; }); // 옛 Safari는 xlink:href만 읽는다
+  const baseUse = (id, cls) => [-360, 0, 360].map(dx => { const u = S('use', { href: '#' + id, x: dx, class: cls }); u.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', '#' + id); copies.push({ u, dx }); return u; }); // 옛 Safari는 xlink:href만 읽는다
+  const copies = []; // 배경 레이어를 ±360°로 복사한 use들 — 화면에 안 보이는 복사본은 그리지 않아 확대·이동이 가볍다
+  const showCopies = () => {
+    const x0 = (0 - ms.tx) / ms.k, x1 = (W - ms.tx) / ms.k;
+    for (let i = copies.length - 1; i >= 0; i--) { const c = copies[i]; if (!c.u.isConnected) { copies.splice(i, 1); continue; } c.u.style.display = (c.dx + 180 >= x0 && c.dx - 180 <= x1) ? '' : 'none'; }
+  };
   const baseKey = {}; // 레이어 → 지금 그려 둔 파일
   function drawBase() {
     if (!anyBase) return;
@@ -203,7 +209,7 @@ export async function bindMap(root, M, ms, hooks) {
     svg.style.setProperty('--ik', 1 / k); // 선 굵기는 CSS에서 calc(var(--ik)*Npx) — 확대해도 화면 굵기가 같다
     for (const m of markers) m.el.setAttribute('r', m.r / k);
     for (const e of apEls) { const s = 11 / k; e.sq.setAttribute('x', e.x - s / 2); e.sq.setAttribute('y', e.y - s / 2); e.sq.setAttribute('width', s); e.sq.setAttribute('height', s); }
-    drawBase();
+    drawBase(); showCopies();
     // 격자 + 가장자리 좌표
     gGrat.textContent = '';
     if (ms.layers.grat !== false) {
@@ -269,6 +275,7 @@ export async function bindMap(root, M, ms, hooks) {
   const ptrs = new Map(); let moved = false, lastTap = null, g0 = null;
   const loc = e => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   svg.addEventListener('pointerdown', e => {
+    if (e.isPrimary) ptrs.clear(); // 유실된 pointerup이 남긴 기록 제거 — 첫 손가락이 닿으면 항상 새로 시작
     ptrs.set(e.pointerId, loc(e)); moved = false;
     if (ptrs.size === 1) g0 = { tx: ms.tx, ty: ms.ty, p: loc(e) };
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; g0 = { k: ms.k, tx: ms.tx, ty: ms.ty, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; moved = true; }
