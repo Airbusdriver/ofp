@@ -5,7 +5,7 @@ import { esc } from './interp.js';
 import { fmtZ } from './core.js';
 import { classifyTaf } from './wx.js';
 import { SR_LIMIT } from './sr.js';
-import { ALERT_LEVELS, PHRASES, CHECKLIST, cruiseInfo } from './brief.js';
+import { ALERT_LEVELS, CHECKLIST, cruiseInfo } from './brief.js';
 
 const MIN = 60000;
 const HM = m => m == null ? '—' : `${Math.floor(m / 60)}:${String(Math.round(m) % 60).padStart(2, '0')}`;
@@ -33,7 +33,6 @@ export function renderBrief(D, f, g, mode) {
     if (read) return v ? `<b class="bf-v">${esc(v)}</b>` : `<span class="bf-blank">[ ${esc(ph)} ]</span>`;
     return `<select class="bf-in" data-k="f.${k}">${opts.map(o => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc(o || ph)}</option>`).join('')}</select>`;
   };
-  const co = k => { const v = (g.ph || {})[k]; const lbl = (PHRASES.find(p => p[0] === k) || [])[1] || k; return v ? `<b class="bf-v">${esc(v)}</b>` : `<span class="bf-co">⟨회사 규정 확인: ${esc(lbl)}⟩</span>`; };
   const ofpV = v => v == null || v === '' ? '<span class="bf-blank">[ OFP에 없음 ]</span>' : `<b class="bf-o">${v}</b>`; // OFP에서 읽은 값
 
   const depOff = parseOff(f.depOff ?? (/^RK/.test(ofp.dep || '') ? '+9' : ''));
@@ -49,7 +48,7 @@ export function renderBrief(D, f, g, mode) {
 
   let h = `<div class="bf-top noprint">
     <div class="seg" id="bfMode"><button data-m="edit" class="${read ? '' : 'on'}">입력</button><button data-m="read" class="${read ? 'on' : ''}">읽기</button></div>
-    <span class="note">파란 굵은 글씨 = OFP에서 읽은 값 · [ ] = 직접 채울 값 · ⟨회사 규정 확인⟩ = 아래 '회사 표준 문구'에 한 번 넣어 두면 모든 비행에 씀</span>
+    <span class="note">파란 굵은 글씨 = OFP에서 읽은 값 · [ ] = 직접 채울 값</span>
     <span class="grow"></span><button id="bfClear" class="mini">이 비행 입력 지우기</button>
   </div>`;
 
@@ -101,47 +100,42 @@ export function renderBrief(D, f, g, mode) {
   </tbody></table>
   <div class="note">가운데 줄은 OFP navlog SR ${SR_LIMIT} 이상 구간(SR 탭과 같음)이며 강도가 아닙니다. 강도는 SIGWX·TURB 차트를 보고 고르세요. 이륙시간 입력 시 ETO가 바뀝니다.${segs.length ? '' : ` SR ${SR_LIMIT} 이상 구간 없음.`}</div>
   ${B.turbNotes.length ? `<div class="bf-taf mono" style="margin-top:8px"><span class="note">OFP DISPATCH NOTES</span><br>${B.turbNotes.map(esc).join('<br>')}</div>` : ''}</div>
-  <blockquote class="bf-q"><p><b>좌석벨트 사인과 PA</b>: 해당 구간 진입 전 좌석벨트 사인을 켜고 ${fld('turbPa', '기장 / 객실', 8)} PA를 하겠습니다. MOD 이상이면 서비스를 중단하고 객실승무원도 착석해 주십시오. 예상치 못한 흔들림이 생기면 사인 확인 전이라도 즉시 착석하시고, 착석 지시는 ${co('seatOrder')}로 하겠습니다.</p></blockquote>`;
+  <blockquote class="bf-q"><p><b>좌석벨트 사인과 PA</b>: 해당 구간 진입 전이나, 진입 시 터뷸런스 강도에 따라 Seatbelt Sign을 한 번 또는 두 번 드리겠습니다. LGT의 경우 사무장님과 상의 후에 뜨거운 음료나 국 서비스 여부 알려드리겠습니다. MOD 이상이면 서비스를 중단하고 객실승무원도 착석해 주십시오. 예상치 못한 흔들림이 생기면 본인의 안전을 위해서 사인 확인 전이라도 즉시 착석해 주시기 바랍니다. “Cabin crew, be seated”와 같은 PA를 할 경우에도 반드시 착석 부탁드립니다.</p></blockquote>`;
 
   // ================= 3. Security =================
   const al = ALERT_LEVELS.find(a => String(a.lv) === String(f.alert));
   const alOpts = ['', ...ALERT_LEVELS.map(a => `${a.lv} ${a.name}`)];
   const alVal = al ? `${al.lv} ${al.name}` : '';
   h += `<h3 class="bf-h">3. Security</h3><blockquote class="bf-q">
-    <p><b>모든 승무원이 보안요원입니다.</b> 탑승부터 하기까지 의심스러운 승객·물품·행동을 보면 바로 사무장님과 운항실에 알려 주십시오.</p>
+    <p><b>모든 승무원이 보안요원입니다.</b> 탑승부터 하기까지 의심스러운 승객·물품·행동을 보면 바로 사무장님과 칵핏에 알려 주십시오.</p>
     <p>오늘 <b>Alert Level</b>은 ${read ? (al ? `<b class="bf-v">${alVal}</b>` : '<span class="bf-blank">[ Alert Level ]</span>') : `<select class="bf-in" data-k="f.alert">${alOpts.map(o => `<option value="${o.split(' ')[0]}"${o === alVal ? ' selected' : ''}>${o || 'Alert Level 선택'}</option>`).join('')}</select>`}입니다.
       ${al && al.risk && !read ? `<label class="bf-chk"><input type="checkbox" class="bf-in" data-k="f.risk"${f.risk ? ' checked' : ''}> ${al.lv === 1 ? '위협편' : '고위험편'}</label>` : ''}
       ${al ? `<b class="bf-say">${esc(al.say)}${al.risk && f.risk ? ' ' + esc(al.risk) : ''}${al.tail ? ' ' + esc(al.tail) : ''}</b>` : ''}</p>
-    <p><b>조종실 출입 절차(Two-Crew Rule)</b>입니다. 조종사 1명이 조종실을 비우면 객실승무원 1명이 들어와 조종실에 2명이 있도록 합니다. 출입 요청은 ${co('twoCrew')}로 하고, 문을 열기 전 갤리 주변 승객 접근을 통제해 주십시오.</p>
+    <p><b>조종실 출입 절차와 관련해서는 Two-Crew Rule을 반드시 지키는데 협조해 주시기 바랍니다.</b> 1명이 칵핏을 비우면 객실승무원 1분이 들어와 주시기 바랍니다. 칵핏 출입 시에는 인터폰으로 콜 주시고, entry code 입력하시면 확인 후에 문 열어드리겠습니다. 문 열기 전 청정구역 잘 관리해 주시고, 승객 접근을 잘 통제해 주십시오.</p>
   </blockquote>
   <details class="panel"><summary class="orig-lbl" style="cursor:pointer">Alert Level별 조치 (브리핑 시트 View 표)</summary><table class="rc-t bf-t"><thead><tr><th>Level</th><th>조치</th></tr></thead><tbody>
     ${ALERT_LEVELS.map(a => `<tr${al === a ? ' class="st-chk"' : ''}><td>${a.lv} ${a.name}</td><td>${esc(a.act)}</td></tr>`).join('')}</tbody></table></details>`;
 
   // ================= 4. Sterile Cockpit =================
   h += `<h3 class="bf-h">4. Sterile Cockpit Procedure</h3><blockquote class="bf-q">
-    <p><b>10,000ft 이하</b>에서는 Sterile Cockpit입니다. 상승 중에는 10,000ft 통과 후, 강하 중에는 10,000ft 통과 시점부터 착륙 후 엔진 정지까지 안전과 무관한 호출은 삼가 주십시오. 10,000ft 통과는 ${co('sig10k')}로 알려 드리겠습니다.</p>
-    <p>이 시간에도 <b>비상 상황은 즉시 알려 주십시오.</b> 화재·연기, 승객 응급, 보안 위협, 기체 이상 소음·진동이 해당합니다. 호출은 <b>Emergency Alert Signal</b>인 ${co('emgCall')}으로 해 주십시오.</p>
+    <p>Sterile Cockpit 절차 잘 준수해 주시기 바랍니다. 출항 후 10,000ft 이하, 접근 시 10,000ft부터 엔진 정지까지 안전과 무관한 호출은 삼가시고, 화재·연기, 승객 응급, 보안 위협, 기체 이상 소음·진동 등에 해당하는 안전과 관련된 <b>사항은 즉시 칵핏에 알려 주십시오.</b></p>
   </blockquote>`;
 
   // ================= 5. Emergency =================
   h += `<h3 class="bf-h">5. Emergency Procedure</h3><blockquote class="bf-q">
-    <p><b>Rejected Takeoff(이륙 중단)</b>입니다. 이륙 활주 중 중단하면 강한 감속이 있을 수 있습니다. 정지 후 조종실에서 PA를 할 때까지 착석한 채로 대기하시고, 승객이 일어나지 않도록 통제해 주십시오.</p>
-    <p><b>PA와 탈출 신호</b>입니다.</p><ol class="bf-ul">
-      <li>정지 직후: ${co('paStation')} → 객실승무원은 각자 위치에서 문 밖 상황(화재·연기·장애물)을 확인합니다.</li>
-      <li>탈출이 필요할 때: ${co('paEvac')}와 <b>Evacuation Signal</b> ${co('evacSig')}을 함께 냅니다.</li>
-      <li>탈출이 필요 없을 때: ${co('paNormal')} 후 "승객 착석 유지"로 전환합니다.</li>
-      <li>조종실 연락이 없는데 화재·구조 손상 등 명백한 위험이 보이면 ${co('selfEvac')}을 따릅니다.</li></ol>
-    <p>인터폰이 안 되면 ${co('intAlt')}으로 연락하겠습니다.</p>
+    <p><b>Rejected Takeoff(이륙 중단)</b>의 경우, 이륙 활주 중 중단하면 강한 감속이 있을 수 있습니다. 정지 후 조종실에서 PA를 할 때까지 착석한 채로 대기하시고, 승객이 일어나지 않도록 통제해 주십시오.</p>
+    <p>“This is the captain, remain seated, remain seated”, “Attention, crew at Station”, “This is the captain. Evacuate, evacuate.”와 같은 PA가 나올 때 절차 remind 부탁드립니다.</p>
+    <p>조종실 응답이 불가한 경우 화재·구조 손상 등 명백한 위험이 보이면 객실승무원에 의해 비상탈출을 고려할 수도 있습니다.</p>
   </blockquote>`;
 
   // ================= 6. Crew Coordination =================
   const melItems = mel?.ok ? mel.items : [];
   h += `<h3 class="bf-h">6. Crew Coordination</h3><blockquote class="bf-q">
     <p><b>온도 조절(Temperature Control)</b>: 객실 온도 조절은 ${fld('tempBy', '조종실 / 객실', 10)}가 맡습니다. 승객 민원이 있으면 구역과 희망 온도를 알려 주십시오. ${fld('tempC', '°C', 3)}°C 정도로 유지하겠습니다.</p>
-    <p><b>택시 시간과 Ready 신호(Taxi Time &amp; Ready Signal)</b>: ${esc(ofp.dep || '')} 예상 택시 시간은 약 ${fld('taxiMin', '분', 3)}분, 사용 활주로는 ${fld('rwy', 'RWY', 4)}입니다. 객실 준비가 끝나면 ${co('cabinReady')}으로 알려 주십시오. 택시 시간이 짧아지면 미리 알려 드리겠습니다.</p>
+    <p><b>택시 시간과 Ready 신호(Taxi Time &amp; Ready Signal)</b>: ${esc(ofp.dep || '')} 예상 택시 시간은 약 ${fld('taxiMin', '분', 3)}분, 사용 활주로는 ${fld('rwy', 'RWY', 4)}입니다. 객실 준비가 끝나면 인터폰으로 “Cabin is ready.” 또는 “CABIN READY” 버튼으로 알려주시기 바랍니다. 택시 시간이 짧아지면 미리 알려 드리겠습니다. 이륙 준비에 시간이 더 필요할 경우에는 연락 주시기 바랍니다.</p>
     <p><b>PA 모니터링(PA Monitoring)</b>: 조종실에서도 객실 PA를 듣고 있습니다. 출발·착륙 전 안전 PA가 끝나는 시점을 참고하겠습니다.</p>
-    <p><b>기내 난동 승객(Unruly Passenger)</b>: 징후가 보이면 초기에 사무장님을 통해 조종실에 보고해 주십시오. 단계별 대응과 제압 장비 사용은 ${co('unruly')}을 따르고, 필요하면 도착지 경찰 인계를 요청하겠습니다.</p>
-    <p><b>CABIN LOG</b>: 객실 결함·고장 사항은 CABIN LOG에 기록하시고, 하기 전에 ${fld('logTo', '사무장 / 기장', 10)}에게 알려 주십시오. ${fld('logCarry', '기존 이월 결함', 20)}</p>
+    <p><b>기내 난동 승객(Unruly Passenger)</b>: 징후가 보이면 초기에 사무장님을 통해 칵핏에 보고해 주시면, 회사와 연락해서 조치하고 필요시 경찰 인계를 요청하겠습니다.</p>
+    <p><b>CABIN LOG</b>: 금일 CABIN Service와 관련된 결함사항은 ${fld('cabDef', '결함사항', 20)}이/가 있습니다.</p>
     <p><b>서비스 시점(Timing of In-flight Services)</b>: 첫 서비스는 ${fld('svc', '이륙 후 약 n분 / 터뷸런스 구간 이후', 26)}에 시작하고, 정확한 시점은 <b>사무장님과 협의</b>해 정하겠습니다. 휴식 교대는 ${fld('rest', '시각·순서', 16)}입니다.</p>
   </blockquote>
   ${melItems.length ? `<div class="panel"><div class="note">참고 — OFP MEL/CDL ${melItems.length}건 (객실 관련 여부는 직접 판단, 이월 결함은 로그북으로 확인)</div><ul class="bf-ul mono">${melItems.map(m => `<li>${esc(m.type)} ${esc(m.ref)}${m.ataName ? ` <span class="note">(${esc(m.ataName)})</span>` : ''} : ${esc(m.desc)}${m.trunc ? ' <span class="note">(끝 잘림?)</span>' : ''}</li>`).join('')}</ul></div>` : ''}`;
@@ -151,14 +145,12 @@ export function renderBrief(D, f, g, mode) {
   h += `<h3 class="bf-h">마무리와 누락 체크</h3><blockquote class="bf-q"><p>질문 있으신가요? 오늘도 안전하게 비행하겠습니다. 감사합니다.</p></blockquote>
   <div class="panel bf-cl">${CHECKLIST.map((c, i) => `<label class="bf-chk"><input type="checkbox" class="bf-in" data-k="ck.${i}"${ck[i] ? ' checked' : ''}> ${esc(c)}</label>`).join('')}</div>`;
 
-  // ================= 회사 표준 문구 · 설정 (모든 비행 공통) =================
-  h += `<details class="panel noprint" id="bfCo"${g.coOpen ? ' open' : ''}><summary class="orig-lbl" style="cursor:pointer">회사 표준 문구 · 설정 (모든 비행 공통, 이 기기에만 저장)</summary>
+  // ================= 설정 (모든 비행 공통) =================
+  h += `<details class="panel noprint" id="bfCo"${g.coOpen ? ' open' : ''}><summary class="orig-lbl" style="cursor:pointer">설정 (모든 비행 공통, 이 기기에만 저장)</summary>
     <div class="bf-co-grid">
       <label>비즈니스 클래스 이름 <input class="bf-in" data-k="g.biz" value="${esc(g.biz || '')}" placeholder="프레스티지"></label>
-      ${PHRASES.map(([k, l]) => `<label>${esc(l)} <input class="bf-in" data-k="ph.${k}" value="${esc((g.ph || {})[k] || '')}" placeholder="FOM/COM 원문 문구"></label>`).join('')}
-    </div>
-    <p class="note">회사 FOM/COM 원문을 그대로 옮겨 적으세요. 비워 두면 대본에 ⟨회사 규정 확인⟩으로 표시됩니다.</p></details>`;
-  h += `<p class="note">OFP에서 읽은 값과 직접 입력한 값으로 만든 대본입니다. 회사 표준 문구와 최신 기상·게이트·PAX 정보는 브리핑 전에 다시 확인하세요.</p>`;
+    </div></details>`;
+  h += `<p class="note">OFP에서 읽은 값과 직접 입력한 값으로 만든 대본입니다. 최신 기상·게이트·PAX 정보는 브리핑 전에 다시 확인하세요.</p>`;
   return h;
 }
 
