@@ -20,7 +20,7 @@
 ## 저장소와 배포
 - 저장소: https://github.com/Airbusdriver/ofp (main 브랜치 루트)
 - 웹 주소: https://airbusdriver.github.io/ofp/
-- 현재 버전: v1.21.2 (2026-12-06, 지도 iPad 터치 먹통 수정) — v1.21.1 지도 공항 누르는 영역 크기 수정, v1.21.0 지도에 좌표 없는 NOTAM을 지점·항로 이름 기준으로 표시, v1.20.1 지도 배경 데이터, v1.20.0 정보줄 공항 이름 한국어/영어, v1.19.1 지도에서 NOTAM 누르면 해석·원문 전체 표시, v1.19.0 지도 탭(배경 레이어는 mapdata/ 별도 파일), v1.18.0 NOTAM 그룹 모두 접기/모두 펼치기, v1.17.1 정보줄 3줄 재배치 + 등록부호, v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 v1.19.1 이후 ofp로 변경)
+- 현재 버전: v1.22.0 (2026-12-16, BRIEF 탭 — 합동 브리핑 대본) — v1.21.2 지도 iPad 터치 먹통 수정, v1.21.1 지도 공항 누르는 영역 크기 수정, v1.21.0 지도에 좌표 없는 NOTAM을 지점·항로 이름 기준으로 표시, v1.20.1 지도 배경 데이터, v1.20.0 정보줄 공항 이름 한국어/영어, v1.19.1 지도에서 NOTAM 누르면 해석·원문 전체 표시, v1.19.0 지도 탭(배경 레이어는 mapdata/ 별도 파일), v1.18.0 NOTAM 그룹 모두 접기/모두 펼치기, v1.17.1 정보줄 3줄 재배치 + 등록부호, v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 v1.19.1 이후 ofp로 변경)
 - 오프라인 주의: 주소는 반드시 끝에 / 를 붙인 https://airbusdriver.github.io/ofp/ 로 연다. / 없는 주소는 서비스워커 범위 밖이라 오프라인에서 열리지 않는다(GitHub 리디렉트가 온라인에서만 동작).
 - **반영 방식(사용자 결정):** 앱 동작에 영향이 없는 변경(CLAUDE.md·README·.gitignore 등 문서·설정)은 PR 없이 main에 바로 올린다. 앱 코드(HTML·JS·sw.js 등)를 바꾸는 변경은 브랜치에서 PR을 열어 사용자 확인을 받은 뒤 합친다.
 - **업데이트 규칙:** 파일을 수정하면 `sw.js`의 `VERSION` 값을 올려야 설치된 홈 화면 앱이 새 버전을 받는다. 새 파일은 `sw.js`의 `FILES`에도 추가한다.
@@ -36,9 +36,9 @@
 OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL 항로, navlog 지점, 좌표 구역, FIR 진입시각(EET), 통과 고도, D) 운용시간으로 NOTAM을 관련 / 검토 / 제외로 나누고, 원문과 해석을 함께 보여준다. 처리는 모두 기기 안(iPad Safari·Chrome)에서 오프라인으로 한다.
 
 ### 탭 순서
-경로·FIR / 출발·도착·교체 / REFILE·ERA / 제외됨 / 전체 / 지도 / 항로 대조 / MEL/CDL / WX / INIT / FUEL & LOAD / (EDTO) / (REFILE 연료) / SR
+경로·FIR / 출발·도착·교체 / REFILE·ERA / 제외됨 / 전체 / 지도 / BRIEF / 항로 대조 / MEL/CDL / WX / INIT / FUEL & LOAD / (EDTO) / (REFILE 연료) / SR
 (EDTO·REFILE 탭은 해당 비행일 때만 보인다. SR 탭은 항상 맨 오른쪽)
-- 화면 배치(v1.12.1, 줄 순서 v1.14.1): 탭을 두 줄로 나눈다 — **OFP 줄이 위**(항로 대조 ~ SR), **NOTAM 줄이 아래**(경로·FIR ~ 전체). 줄마다 칸 너비 균등, 탭 이름 아래에 숫자, 버튼 높이 50px(터치). 폭 640px 이하에서는 4열로 줄바꿈
+- 화면 배치(v1.12.1, 줄 순서 v1.14.1): 탭을 두 줄로 나눈다 — **OFP 줄이 위**(BRIEF ~ SR, v1.22.0부터 BRIEF가 맨 왼쪽), **NOTAM 줄이 아래**(경로·FIR ~ 전체). 줄마다 칸 너비 균등, 탭 이름 아래에 숫자, 버튼 높이 50px(터치). 폭 640px 이하에서는 4열로 줄바꿈
 
 ## FIR 칩 · 출발·도착·교체 칩 (v1.14.0 ~ v1.16.1)
 - **FIR 칩**(메인 정보줄 아래, 출발·도착·교체 탭 제외): FPL 18항 EET의 FIR + 패키지 `FIR:` 줄 첫 FIR(출발 FIR). 칩마다 FIR 진입시각과 NOTAM 개수 뱃지(관련+검토 = 경로·FIR 탭에 보이는 건수; 관련 있으면 초록, 검토만이면 노랑), 0건이면 흐리게
@@ -89,6 +89,18 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
 - 국내 공항은 책자 표기(예: `서울 인천 국제공항 / INCHEON INTERNATIONAL AIRPORT`)를 그대로 쓴다
 - 새 공항을 넣으려면 airnames.js ROWS에 한 줄 추가. 검증 목록은 `node tools/airnames-list.mjs > airnames-check.md` (ICAO·IATA·한영 이름·좌표표 일치 표)
 - core.js AIRPORTS(좌표표)의 `KHNL`은 호놀룰루의 올바른 ICAO(PHNL)가 아니다 — 지도 좌표에 영향. 이름표는 PHNL 기준
+
+## BRIEF 탭 (v1.22.0, brief.js · brief-view.js) — OFP 줄 맨 왼쪽
+- 용도: 객실 합동 브리핑 대본. 원본은 Claude Doc "KE084 JFK-ICN 합동 브리핑 대본"(브리핑 시트 6블록 순서: Flight Information · Weather · Security · Sterile Cockpit · Emergency · Crew Coordination + 마무리·누락 체크). 대한항공 OFP도 아시아나와 같은 양식(사용자 확인, 2026-12-16)
+- OFP에서 자동으로 채우는 값(파란 굵은 글씨): 편명·날짜(출발지 현지 날짜, 요일)·구간·ALTN, 기종(FPL 9항 `-A359/H`, 없으면 머리표 첫 칸), 등록부호(mel.js reg), ETD/ETA(이륙시간 입력 반영), 비행시간, 도착지 현지시각(연료표 옆 `HRS UTC+0100`), PAX 클래스별 예약/좌석(fuel.js pax — 예약이 좌석보다 많으면 빨간 문장), 출발·도착·교체 TAF 중 그 시각 기본+유효 줄(wx.js classifyTaf, 원문 그대로), 항로 FIR 이름(navlog `/ ZSHA FIR 236 SHANGHAI`의 이름, 없으면 코드), 초기·최고 순항 FL(navlog), SR 5 이상 구간(sr.js)을 이륙 후 경과·ETO·지속시간으로, 디스패치 노트의 TURB/CB/SIG WX 줄, MEL/CDL 항목(참고)
+- 출발지 시차는 OFP에 없으므로 입력칸(RK 공항이면 +9 기본). 도착지 시차는 OFP 값, 없으면 입력칸(RK면 +9)
+- **SR은 강도가 아니다**: 터뷸런스 표 강도는 사용자가 고른다(LGT ~ MOD-SEV). 상승·강하 줄은 직접 입력
+- Alert Level(5 Green ~ 1 Red)을 고르면 브리핑 시트 View 표 문구가 대본에 들어간다. 2 Orange·1 Red는 '고위험편/위협편' 체크 시 봉인·수색 문장 추가
+- ⟨회사 규정 확인⟩ 부분(착석 지시·조종실 출입·10,000ft 신호·Emergency Alert Signal·RTO/탈출/정상 복귀 PA·Evacuation Signal·자체 탈출 기준·인터폰 대체·Cabin Ready·Unruly 레벨)은 '회사 표준 문구' 칸에 한 번 넣으면 모든 비행에 쓴다. 비우면 주황 ⟨회사 규정 확인: …⟩ 표시. 비즈니스 클래스 이름 기본 '프레스티지'
+- 저장: 회사 문구·기장 이름·클래스 이름 = `nf.briefG`(모든 비행 공통), 그 비행 입력값(승무원·게이트·Alert·강도·체크 등) = `nf.brief` {k: 편명|날짜, v}(같은 OFP를 다시 열면 유지, 새 OFP면 빈칸), 입력/읽기 모드 = `nf.briefMode`
+- 입력 모드: 빈칸이 입력칸(글자 입력은 저장만 해서 포커스 유지, 선택·체크는 다시 그림, 같은 키 칸 두 곳은 같이 바뀜). 읽기 모드: 입력값 굵게, 빈칸은 주황 [ ]. 인쇄 시 입력칸 테두리 없이 값만
+- 탭 숫자: 누락 체크 n/8
+- 검증(v1.22.0, AAR541 축약 PDF·헤드리스 Chrome 1180×820·600×900): A359/HL7771, ETD 0225Z = 11:25 LT, 13:04, ETA 1529Z = 16:29 LT(UTC+1), PAX 0/0·27/28·283/283 = 310/311, FL320/FL400, SR 구간 AGAVO→IKEKA 0:24–0:30(0249–0255Z, 6분)·SEBLI→HCH 0:38–0:52(14분), 디스패치 TURB 6줄, 이륙 0610 입력 시 15:10 LT·ETA 1914Z = 20:14 LT·입력값 유지, Alert 2 + 고위험편 문장, 체크 → 탭 1/8, 같은 OFP 다시 열면 게이트·Alert·이름 유지, 야간 모드·인쇄·모든 탭 순회 콘솔 오류 없음. 전체 OFP 원본 PDF·iPad 실기 확인은 아직
 
 ## 항로 대조 탭 (v1.5.x, route.js · route-view.js)
 - 비교 대상: OFP 상단 company route 문자열(`RKSI..NOPIK Y697 … DEBH2B EDDF` 형식) ↔ ATS FPL 15항
@@ -173,6 +185,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
 - `fuel.js` / `fuel-view.js` (FUEL & LOAD)
 - `edto.js` / `edto-view.js` · `refile.js` / `refile-view.js`
 - `sr.js` / `sr-view.js` (SR)
+- `brief.js` / `brief-view.js` (BRIEF 합동 브리핑 대본)
 - `map.js` / `map-view.js` (지도) · `mapdata/` (배경 레이어 파일) · `tools/build-mapdata.mjs`
 - `airnames.js`(공항 이름표) · `tools/airnames-list.mjs`(검증 목록)
 - `interp.js`(요약) · `literal.js`(전문 직역) · `decode.js`(영문 디코딩) · `trfile.js`(번역 파일)

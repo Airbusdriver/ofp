@@ -17,6 +17,8 @@ import { parseRefile } from './refile.js';
 import { renderRefile } from './refile-view.js';
 import { parseSr } from './sr.js';
 import { renderSr } from './sr-view.js';
+import { parseBrief, CHECKLIST } from './brief.js';
+import { renderBrief, bindBrief } from './brief-view.js';
 import { buildMap } from './map.js';
 import { airName } from './airnames.js';
 import { renderMap, bindMap } from './map-view.js';
@@ -26,7 +28,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.20.1';
+const APP_VERSION = '1.22.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -138,6 +140,8 @@ function analyzeAndRender() {
     try { state.ed = parseEdto(T, state.prep.ofp); } catch (e) { console.error(e); state.ed = null; }
     try { state.rf = parseRefile(T, state.prep.ofp); } catch (e) { console.error(e); state.rf = null; }
     try { state.sr = parseSr(T); } catch (e) { console.error(e); state.sr = null; }
+    try { state.bf = parseBrief(T, state.prep.ofp); } catch (e) { console.error(e); state.bf = null; }
+    { const s = store.get('nf.brief', {}); state.bfF = s.k === tkoKey(state.prep.ofp) && s.v ? s.v : {}; } // 브리핑 입력값: 같은 OFP만 유지
     state.rfFob = '';
     state.map = null; state.mapR = null; state.mapM = null; // 새 OFP: 지도 보기 초기화
   }
@@ -152,7 +156,7 @@ function analyzeAndRender() {
 /* ---------- 렌더링 ---------- */
 const STATUS_KO = { relevant: '관련', review: '검토', excluded: '제외' };
 const TABS = [
-  ['route', '경로·FIR'], ['airport', '출발·도착·교체'], ['alt', 'REFILE·ERA'], ['excluded', '제외됨'], ['all', '전체'], ['map', '지도'], ['rte', '항로 대조'], ['mel', 'MEL/CDL'], ['wx', 'WX'], ['init', 'INIT'], ['fuel', 'FUEL & LOAD'], ['edto', 'EDTO'], ['refile', 'REFILE 연료'], ['sr', 'SR'],
+  ['route', '경로·FIR'], ['airport', '출발·도착·교체'], ['alt', 'REFILE·ERA'], ['excluded', '제외됨'], ['all', '전체'], ['map', '지도'], ['brief', 'BRIEF'], ['rte', '항로 대조'], ['mel', 'MEL/CDL'], ['wx', 'WX'], ['init', 'INIT'], ['fuel', 'FUEL & LOAD'], ['edto', 'EDTO'], ['refile', 'REFILE 연료'], ['sr', 'SR'],
 ];
 const NOTAM_TABS = ['route', 'airport', 'alt', 'excluded', 'all', 'map'];
 function tabOfRaw(n) {
@@ -200,11 +204,12 @@ function render() {
   tabN.map = notams.filter(n => (n.sect === 'FIR' || n.sect === 'ENR') && n.a.status !== 'excluded' && (n.a.shapes || []).length).length; // 지도에 그려지는(좌표가 읽힌) 관련·검토 NOTAM 수
   const sr = state.sr;
   tabN.sr = !sr || !sr.ok ? '?' : sr.segs.length ? `${sr.segs.length}구간·${sr.max}` : `최대${sr.max}`;
+  tabN.brief = state.bf ? `${Object.values(state.bfF?.ck || {}).filter(Boolean).length}/${CHECKLIST.length}` : '?'; // 누락 체크 개수
   // 비행 종류 탭: EDTO 비행이면 EDTO, REFILE 비행이면 REFILE 연료 (해당 없으면 숨김)
   const tabs = TABS.filter(([k]) => (k !== 'edto' || hasEd) && (k !== 'refile' || hasRf));
   if ((state.tab === 'edto' && !hasEd) || (state.tab === 'refile' && !hasRf)) state.tab = 'route';
-  const isFuel = state.tab === 'fuel', isInit = state.tab === 'init', isMel = state.tab === 'mel', isWx = state.tab === 'wx', isEd = state.tab === 'edto', isRf = state.tab === 'refile', isSr = state.tab === 'sr', isMap = state.tab === 'map';
-  const isRc = state.tab === 'rte' || isMap || isFuel || isInit || isMel || isWx || isEd || isRf || isSr;
+  const isFuel = state.tab === 'fuel', isInit = state.tab === 'init', isMel = state.tab === 'mel', isWx = state.tab === 'wx', isEd = state.tab === 'edto', isRf = state.tab === 'refile', isSr = state.tab === 'sr', isMap = state.tab === 'map', isBf = state.tab === 'brief';
+  const isRc = state.tab === 'rte' || isMap || isFuel || isInit || isMel || isWx || isEd || isRf || isSr || isBf;
 
   if (isMap) { // 지도 탭: 모델은 판정이 바뀔 때(이륙시간 입력 등)만 다시 만들고, 확대·이동 상태는 탭을 오가도 유지
     if (!state.map) { const sv = store.get('nf.map', {}); state.map = { k: null, tx: 0, ty: 0, show: { rel: true, rev: true, exc: false, ...(sv.show || {}) }, layers: sv.layers || {}, sel: null }; }
@@ -277,7 +282,7 @@ function render() {
     <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg" id="grpAll" title="그룹 머리(FIR·공항)를 모두 접거나 펼칩니다"><button type="button" data-a="close"${state.q.trim() ? ' disabled' : ''}>모두 접기</button><button type="button" data-a="open"${state.q.trim() ? ' disabled' : ''}>모두 펼치기</button></div>`}
   </div>`;
-  h += isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel)}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
+  h += isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel)}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
   syncStickyTop(); updFirBar();
@@ -301,12 +306,28 @@ function render() {
     tko.onkeydown = e => { if (e.key === 'Enter') tko.blur(); };
     const clr = el.querySelector('#tkoClr'); if (clr) clr.onclick = () => apply('');
   }
+  if (isBf && state.bf) bindBrief(el.querySelector('#brief'), state.bfF, briefG(), briefHooks(ofp));
   if (isMap && state.mapM) bindMap(el.querySelector('#map'), state.mapM, state.map, mapHooks()).catch(e => console.error('지도 오류', e));
   if (isRc) return;
   el.querySelector('#view').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.view = b.dataset.v; store.set('nf.view', state.view); render(); };
   const q = el.querySelector('#q');
   q.oninput = () => { state.q = q.value; refreshList(); for (const b of document.querySelectorAll('#grpAll button')) b.disabled = !!state.q.trim(); }; // 검색 중에는 모두 펼쳐 보이므로 접기 버튼도 끈다
   bindCards();
+}
+
+/* ---------- BRIEF 탭 연결 ---------- */
+// 회사 표준 문구·기장 이름 등은 모든 비행 공통(nf.briefG), 그 비행 입력값은 OFP별(nf.brief, 새 OFP를 열면 초기화)
+let _briefG = null;
+function briefG() { return _briefG ||= store.get('nf.briefG', {}); }
+function briefHooks(ofp) {
+  const keepY = () => { const y = scrollY; render(); scrollTo(0, y); };
+  return {
+    saveF: () => { store.set('nf.brief', { k: tkoKey(ofp), v: state.bfF }); const n = document.querySelector('#tabs button[data-t="brief"] .n'); if (n) n.textContent = `${Object.values(state.bfF.ck || {}).filter(Boolean).length}/${CHECKLIST.length}`; },
+    saveG: () => store.set('nf.briefG', briefG()),
+    rerender: keepY,
+    setMode: m => { store.set('nf.briefMode', m); keepY(); },
+    clearF: () => { if (!confirm('이 비행에 입력한 값(이름·게이트·Alert Level·체크 등)을 지울까요? 회사 표준 문구는 남습니다.')) return; state.bfF = {}; store.set('nf.brief', { k: tkoKey(ofp), v: {} }); keepY(); },
+  };
 }
 
 /* ---------- 지도 탭 연결 ---------- */
