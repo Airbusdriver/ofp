@@ -28,7 +28,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.22.2';
+const APP_VERSION = '1.22.3';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -37,7 +37,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
 };
 let settings = { ...DEFAULTS, ...store.get('nf.settings', {}) };
-let state = { decOpen: store.get('nf.decOpen', true), lines: null, prep: null, name: '', R: null, tab: 'route', view: store.get('nf.view', 'both'), q: '', open: new Set(), grpClosed: new Set(), printAll: false };
+let state = { decOpen: store.get('nf.decOpen', true), lines: null, prep: null, name: '', R: null, tab: 'rte', view: store.get('nf.view', 'both'), q: '', open: new Set(), grpClosed: new Set(), printAll: false };
 
 /* ---------- 오프라인 / 서비스워커 ---------- */
 // 상태 표시: '오프라인 사용 가능'은 이 페이지가 실제로 서비스워커 제어 아래에 있고 캐시에 index.html이 있을 때만 표시
@@ -131,6 +131,7 @@ function analyzeAndRender() {
   if (!state.prep) { // PDF 파싱은 한 번만
     state.prep = prepare(state.lines);
     state.grpClosed = new Set(); // 새 OFP: 접어 둔 그룹 초기화
+    state.tab = 'rte'; // 새 OFP를 열면 항로 대조 탭부터 (사용자 결정)
     const T = cleanLines(state.lines).map(l => l.t);
     try { state.rc = compareRoutes(T, state.prep.ofp); } catch (e) { console.error(e); state.rc = null; }
     try { state.fu = parseFuel(T, state.prep.ofp); } catch (e) { console.error(e); state.fu = null; }
