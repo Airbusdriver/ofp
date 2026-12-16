@@ -20,22 +20,6 @@ export const ALERT_LEVELS = [
     tail: '국제선이므로 남승무원을 배치합니다.' },
 ];
 
-// 회사 표준 문구 — 한 번 입력하면 모든 비행에 쓴다 (비어 있으면 ⟨회사 규정 확인⟩으로 표시)
-export const PHRASES = [
-  ['seatOrder', '예상치 못한 흔들림 때 착석 지시 문구'],
-  ['twoCrew', '조종실 출입 요청 절차 (인터폰 호출·확인)'],
-  ['sig10k', '10,000ft 통과 신호 (차임 / 사인)'],
-  ['emgCall', 'Emergency Alert Signal (비상 호출 방법)'],
-  ['paStation', 'RTO 후 승무원 위치 대기 PA 문구'],
-  ['paEvac', '탈출 PA 문구'],
-  ['evacSig', 'Evacuation Signal (경보음 / 신호)'],
-  ['paNormal', '정상 복귀 PA 문구'],
-  ['selfEvac', '객실승무원 자체 탈출 개시 기준'],
-  ['intAlt', '인터폰 불능 시 대체 연락 방법'],
-  ['cabinReady', 'Cabin Ready 보고 방법'],
-  ['unruly', '기내 난동 승객 레벨 구분'],
-];
-
 export const CHECKLIST = [
   '편명·기재·STD·비행시간·STA·게이트·PAX',
   '출발·도착·항로 기상',
