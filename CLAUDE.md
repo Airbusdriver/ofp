@@ -20,7 +20,7 @@
 ## 저장소와 배포
 - 저장소: https://github.com/Airbusdriver/ofp (main 브랜치 루트)
 - 웹 주소: https://airbusdriver.github.io/ofp/
-- 현재 버전: v1.22.3 (2026-12-16, OFP를 열면 항로 대조 탭부터) — v1.22.2 BRIEF 대본 문구를 사용자 수정본으로 교체, v1.22.1 항로 대조 — 이름이 달라도 좌표가 같으면 일치, v1.22.0 BRIEF 탭(합동 브리핑 대본), v1.21.2 지도 iPad 터치 먹통 수정, v1.21.1 지도 공항 누르는 영역 크기 수정, v1.21.0 지도에 좌표 없는 NOTAM을 지점·항로 이름 기준으로 표시, v1.20.1 지도 배경 데이터, v1.20.0 정보줄 공항 이름 한국어/영어, v1.19.1 지도에서 NOTAM 누르면 해석·원문 전체 표시, v1.19.0 지도 탭(배경 레이어는 mapdata/ 별도 파일), v1.18.0 NOTAM 그룹 모두 접기/모두 펼치기, v1.17.1 정보줄 3줄 재배치 + 등록부호, v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 v1.19.1 이후 ofp로 변경)
+- 현재 버전: v1.22.4 (2026-12-16, REFILE 결심점이 좌표 지점일 때 navlog 매칭·요약 표 읽기 수정) — v1.22.3 OFP를 열면 항로 대조 탭부터, v1.22.2 BRIEF 대본 문구를 사용자 수정본으로 교체, v1.22.1 항로 대조 — 이름이 달라도 좌표가 같으면 일치, v1.22.0 BRIEF 탭(합동 브리핑 대본), v1.21.2 지도 iPad 터치 먹통 수정, v1.21.1 지도 공항 누르는 영역 크기 수정, v1.21.0 지도에 좌표 없는 NOTAM을 지점·항로 이름 기준으로 표시, v1.20.1 지도 배경 데이터, v1.20.0 정보줄 공항 이름 한국어/영어, v1.19.1 지도에서 NOTAM 누르면 해석·원문 전체 표시, v1.19.0 지도 탭(배경 레이어는 mapdata/ 별도 파일), v1.18.0 NOTAM 그룹 모두 접기/모두 펼치기, v1.17.1 정보줄 3줄 재배치 + 등록부호, v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 v1.19.1 이후 ofp로 변경)
 - 오프라인 주의: 주소는 반드시 끝에 / 를 붙인 https://airbusdriver.github.io/ofp/ 로 연다. / 없는 주소는 서비스워커 범위 밖이라 오프라인에서 열리지 않는다(GitHub 리디렉트가 온라인에서만 동작).
 - **반영 방식(사용자 결정):** 앱 동작에 영향이 없는 변경(CLAUDE.md·README·.gitignore 등 문서·설정)은 PR 없이 main에 바로 올린다. 앱 코드(HTML·JS·sw.js 등)를 바꾸는 변경은 브랜치에서 PR을 열어 사용자 확인을 받은 뒤 합친다.
 - **업데이트 규칙:** 파일을 수정하면 `sw.js`의 `VERSION` 값을 올려야 설치된 홈 화면 앱이 새 버전을 받는다. 새 파일은 `sw.js`의 `FILES`에도 추가한다.
@@ -59,6 +59,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
 ## EDTO / REFILE 탭
 - **EDTO 비행:** EEP · ETP · EXP 좌표와 EDTO 교체공항을 뽑아 보여준다 (OZ204 OFP로 테스트).
 - **EDTO가 아닌 REFILE 비행:** REFILE 데이터(결심점 연료 요약 등)를 보여준다. VFR 값은 **'VFR + ½ FINAL RES'(NAR 요구량)로 수정했다고 표시**한다. 근거: FOM 5장 (135), FLEET NOTICE.
+- **결심점이 좌표 지점일 때(v1.22.4):** REFILE 요약 머리는 ICAO식(`N46W090`), 본 navlog·RIF는 ARINC 약식(`4690N`)으로 쓴다. navlog에서 결심점은 ① 이름 → ② RIF 첫 지점 이름 → ③ 좌표(0.1′ 이내) 순으로 찾는다. 요약 표 줄 이름에는 좌표·`-`가 들어간다(`RKSI - N46W090`, `- N46W090 TO KJFK`) — 구간 TRIP은 줄 이름의 출발·도착 지점으로 찾고, TRIP·RQRD·VFR 줄을 못 찾으면 경고한다(합계 대조를 조용히 건너뛰지 않음)
 
 ## SR 탭 (v1.12.0, sr.js · sr-view.js) — 맨 오른쪽 탭
 - 출처: OFP 본 navlog(첫 "DIST LATITUDE MC" ~ "ROUTE TO ALTN")의 SR(Shear Rate) 열. REFILE navlog는 제외
@@ -219,6 +220,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
 - v1.17.0 그룹 접기 (AAR204 경로·FIR 5그룹 6·9·13·3·13건): 접은 그룹 카드 0장, 머리 위치 변화 0px, 탭 왕복 후 유지, 접힌 RJJJ를 FIR 칩으로 이동하면 펼침, 검색(GPS) 중 전체 펼침 후 복귀, 공항 탭(RKSI 6 · KLAX 43 · KONT 22) 동작
 - v1.16.1 FIR 칩 (AAR204 RKSI→KLAX 14NOV26, 원본 64쪽 PDF): 칩 5개 RKRR 1230Z · RJJJ 1309Z · KZAK 1549Z · KZOA 2109Z · KZLA 2148Z (패키지 `FIR:` 줄과 일치, EET RJJJ0039·KZAK0319·KZOA0839·KZLA0918과 일치). 경로·FIR 탭 44 = 6+9+13+3+13. 수정 전에는 RKRR·RJJJ 두 개뿐이었음
 - v1.16.0 출발·도착·교체 칩 (AAR204): ETD RKSI 1230Z · ETA KLAX 2220Z · ALTN ETA KONT 2242Z(ALTN/KONT 00.22). AAR541 기본 ETA 1529Z → ALTN ETA EDFH 1548Z, 이륙 0610 입력 시 ETD 0610 · ETA 1914Z · ALTN ETA 1933Z
+- v1.22.4 REFILE 좌표 결심점 (AAR222 RKSI→KORD/KJFK 14DEC26, 원본 PDF): 결심점 N46W090 = navlog 4690N, 통과 1056Z(ETD 2355Z + 11:01), 경고 없음. 대조 4건 일치 — N46W090→KJFK RQRD 0350 = 182+107+52+9, VFR 0243 = 182+52+9, RKSI→KORD RQRD 1886 = 1562+43+148+53+80, navlog R/F 0473 = PLANNED R/F. NAR 26.9(0243 + 26). RIF 이름 없이 좌표만으로도 4690N 매칭. AAR541 결과 변화 없음, AAR204(비REFILE) REFILE 탭 없음
 - v1.11.0 이륙시간 입력 (AAR541): 기본 ETA 1529Z. 이륙 0610 입력 시 ETA 1914Z · RKRR 0610Z · ZSHA 0634Z…, FIR NOTAM 관련 8→6. 잘못된 값(2575)은 빨간 칸, 계산 미반영.
 
 ## 앞으로 할 것
