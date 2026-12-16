@@ -2,8 +2,14 @@
 // 업로드한 OFP마다 새로 읽는다 (특정 편명·노선에 고정된 값 없음)
 // OFP 단위(보통 100 LBS)의 정수 그대로 보관하고, 화면에서 ×1000 / 실제값으로 바꾼다.
 
+import { latlonOf, latlonKey } from './route.js';
+
 const hm = s => { const m = /^(\d{1,2})\.(\d{2})$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
-const ROW = /([A-Z][A-Z/ ]*?) (\d{4}) (\d{1,2}\.\d{2})(?: (\d{4}))?(?=\s|$)/g;
+// 요약 표 한 칸: 이름 FUEL TIME [DIST]. 이름에 좌표 지점·'-'가 들어갈 수 있음
+//   RKSI TO TEGRI 1626 11.36 5089 · RKSI - N46W090 1562 11.01 6071 · - N46W090 TO KJFK 0182 01.50 0849
+const ROW = /(?:^|\s)(?:-\s+)?([A-Z0-9][A-Z0-9/ -]*?) (\d{4}) (\d{1,2}\.\d{2})(?: (\d{4}))?(?=\s|$)/g;
+// 같은 지점인지: 글자 같음 → 좌표 표기 같음(N46W090 = 46N090W …)
+const samePt = (a, b) => !!(a && b) && (a === b || (!!latlonKey(a) && latlonKey(a) === latlonKey(b)));
 const NAV_A = /^(\d{4}) ([NS])(\d{2}) (\d{2}\.\d) (\d{3}) (\S+) (\S+) (\d{4})\b/;
 const NAV_B = /^(\S+) ([EW])(\d{3}) (\d{2}\.\d)\b.*?(\d{2})\.(\d{2}) (\d{4})\/$/;
 const deg = (h, d, m) => (+d + +m / 60) * (h === 'S' || h === 'W' ? -1 : 1);
@@ -22,6 +28,16 @@ function navlog(T, s) {
     i = j;
   }
   return out;
+}
+
+// navlog에서 결심점 찾기: ① 이름 같음 ② RIF 첫 지점 이름(4690N 등 ARINC 약식) ③ 좌표 같음(0.1′ 이내)
+function findPoint(list, name, rifName) {
+  let w = list.find(x => x.name === name) || list.find(x => samePt(x.name, name));
+  if (!w && rifName) w = list.find(x => x.name === rifName);
+  const ll = latlonOf(name);
+  if (!w && ll) w = list.find(x => Math.abs(x.lat - ll.lat) < 0.002 && Math.abs(x.lon - ll.lon) < 0.002);
+  if (w && ll && (Math.abs(w.lat - ll.lat) > 0.002 || Math.abs(w.lon - ll.lon) > 0.002)) return null; // 이름만 같고 좌표 다름
+  return w || null;
 }
 
 export function parseRefile(T, ofp = {}) {
@@ -44,9 +60,10 @@ export function parseRefile(T, ofp = {}) {
   else r.warnings.push('REFILE 요약에서 "- 출발 TO 재계획공항 - 결심점 TO 목적지" 줄을 찾지 못했습니다.');
   for (const t of B) {
     if (/^(TRIP TIME|- |REFILE FLT|RIF\/)/.test(t) || /ELDW|R\/F AT REFILE|WEIGHT AT REF|OVER WEIGHT/.test(t)) continue;
-    const ms = [...t.matchAll(ROW)].map(m => ({ k: m[1].trim(), f: +m[2], t: hm(m[3]), d: m[4] != null ? +m[4] : null }));
+    const ms = [...t.matchAll(ROW)].map(m => ({ k: m[1].trim().replace(/\s+/g, ' '), f: +m[2], t: hm(m[3]), d: m[4] != null ? +m[4] : null }));
     if (ms.length >= 2) { r.left.push(ms[0]); r.right.push(ms[1]); }
-    else if (ms.length === 1) (/^VFR$/.test(ms[0].k) ? r.right : r.left).push(ms[0]);
+    // 한 칸만 있는 줄: 이름으로 열 구분 (VFR·'… TO 목적지'는 오른쪽)
+    else if (ms.length === 1) (/^VFR$/.test(ms[0].k) || (r.dest && new RegExp(` TO ${r.dest}$`).test(ms[0].k)) ? r.right : r.left).push(ms[0]);
   }
   const bs = B.join('\n'), n = (re) => { const m = re.exec(bs); return m ? +m[1] : null; };
   r.eldw = n(/ELDW (\d{4})/); r.mldw = n(/MLDW (\d{4})/);
@@ -57,8 +74,13 @@ export function parseRefile(T, ofp = {}) {
 
   const L = k => r.left.find(x => x.k === k), R = k => r.right.find(x => x.k === k);
   const g = (arr, re) => arr.find(x => re.test(x.k));
-  r.L = { toPoint: g(r.left, new RegExp(`TO ${r.point}$`)), pointToRef: g(r.left, new RegExp(`^${r.point} TO`)), altn: g(r.left, /^ALTN\//), final: L('FINAL RES'), cont: L('CONT'), rqrd: L('RQRD') };
-  r.R = { trip: g(r.right, new RegExp(`^${r.point} TO`)), altn: g(r.right, /^ALTN\//), final: R('FINAL RES'), cont: R('CONT'), rqrd: R('RQRD'), vfr: R('VFR') };
+  // 구간 이름 "A TO B" / "A - B" → [A, B]
+  const seg = k => { const m = /^(\S+) (?:TO|-) (\S+)$/.exec(k); return m ? [m[1], m[2]] : null; };
+  const gs = (arr, from, to) => arr.find(x => { const q = seg(x.k); return q && (from == null || samePt(q[0], from)) && (to == null || samePt(q[1], to)); });
+  r.L = { toPoint: gs(r.left, r.dep, r.point), pointToRef: gs(r.left, r.point, r.refDest), altn: g(r.left, /^ALTN\//), final: L('FINAL RES'), cont: L('CONT'), rqrd: L('RQRD') };
+  r.R = { trip: gs(r.right, r.point, r.dest), altn: g(r.right, /^ALTN\//), final: R('FINAL RES'), cont: R('CONT'), rqrd: R('RQRD'), vfr: R('VFR') };
+  for (const [nm, x] of [['출발→결심점 TRIP', r.L.toPoint], [`결심점→${r.refDest} TRIP`, r.L.pointToRef], [`결심점→${r.dest} TRIP`, r.R.trip], ['RQRD', r.R.rqrd], ['VFR', r.R.vfr]])
+    if (!x) r.warnings.push(`REFILE 요약에서 ${nm} 줄을 찾지 못했습니다 — 합계 대조를 할 수 없습니다.`);
   r.L.altnApt = r.L.altn?.k.split('/')[1] || null; r.R.altnApt = r.R.altn?.k.split('/')[1] || null;
 
   // ---- NAR 요구량 = OFP VFR + 15분 체공(FINAL RES의 50%)  [FOM 5장 (135)] ----
@@ -78,10 +100,11 @@ export function parseRefile(T, ofp = {}) {
   const s0 = T.findIndex(t => /^DIST LATITUDE MC/.test(t));
   if (s0 >= 0 && s0 < ri) {
     const main = navlog(T, s0);
-    r.pointMain = main.find(w => w.name === r.point) || null;
+    r.pointMain = findPoint(main, r.point, r.rif[0]);
+    const nn = r.pointMain && r.pointMain.name !== r.point ? ` (navlog ${r.pointMain.name})` : '';
     r.destMain = main[main.length - 1] || null;
-    if (r.pointMain && r.rfPlan != null && r.pointMain.rf !== r.rfPlan) r.checks.push({ st: 'chk', msg: `본 navlog ${r.point} R/F ${pad(r.pointMain.rf)} ≠ PLANNED R/F AT REFILE POINT ${pad(r.rfPlan)}` });
-    else if (r.pointMain && r.rfPlan != null) r.checks.push({ st: 'ok', msg: `본 navlog ${r.point} R/F ${pad(r.pointMain.rf)} = PLANNED R/F AT REFILE POINT` });
+    if (r.pointMain && r.rfPlan != null && r.pointMain.rf !== r.rfPlan) r.checks.push({ st: 'chk', msg: `본 navlog ${r.point}${nn} R/F ${pad(r.pointMain.rf)} ≠ PLANNED R/F AT REFILE POINT ${pad(r.rfPlan)}` });
+    else if (r.pointMain && r.rfPlan != null) r.checks.push({ st: 'ok', msg: `본 navlog ${r.point}${nn} R/F ${pad(r.pointMain.rf)} = PLANNED R/F AT REFILE POINT` });
   }
   if (!r.pointMain) r.warnings.push(`본 navlog에서 결심점 ${r.point || ''}을(를) 찾지 못해 통과 예정 시각을 계산하지 못했습니다.`);
 
