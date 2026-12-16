@@ -1,7 +1,7 @@
 // route-view.js — "항로 대조" 탭 화면
 import { esc } from './interp.js';
 
-const ST = { ok: ['일치', 'p-relevant'], abbr: ['일치(약식 표기)', 'p-relevant'], step: ['일치(항로 내 지점)', 'p-relevant'], chk: ['확인', 'p-review'], bad: ['불일치', 'p-bad'] };
+const ST = { ok: ['일치', 'p-relevant'], abbr: ['일치(약식 표기)', 'p-relevant'], step: ['일치(항로 내 지점)', 'p-relevant'], coord: ['일치(좌표)', 'p-relevant'], chk: ['확인', 'p-review'], bad: ['불일치', 'p-bad'] };
 const pill = k => `<span class="pill ${ST[k][1]}">${ST[k][0]}</span>`;
 
 // 속도·고도 한 줄: "K0904S1100 → 904km/h (≈488kt) · 11,000m = FL361 (36,089ft)"
@@ -38,7 +38,8 @@ export function renderRouteCheck(rc) {
   h += `<div class="panel rc-wrap"><table class="rc-t rc-main"><thead><tr><th>#</th><th>Company route</th><th>ATS FPL</th><th>판정</th></tr></thead><tbody>`;
   rc.rows.forEach((r, i) => {
     const step = r.st === 'ok' && r.fpl && r.co && ((r.fpl.inners || []).length || (r.co.inners || []).length);
-    const k = step ? 'step' : r.st;
+    const coordIn = r.msg.some(m => m.startsWith('waypoint 이름은 다르지만'));
+    const k = r.st !== 'ok' ? r.st : r.coord || coordIn ? 'coord' : step ? 'step' : 'ok';
     h += `<tr class="st-${r.st}"><td class="rc-n">${i + 1}</td><td>${pt(r.co, 'co')}</td><td>${pt(r.fpl, 'fpl')}</td><td>${pill(k)}${r.msg.length ? `<div class="rc-msg">${r.msg.map(esc).join('<br>')}</div>` : ''}</td></tr>`;
   });
   h += `</tbody></table></div>`;
@@ -61,6 +62,6 @@ export function renderRouteCheck(rc) {
   h += `<div class="grp">원문 <span class="ln"></span></div><div class="panel">
     <div class="orig-lbl">Company route</div><div class="rc-src">${esc(rc.coStr)}</div>
     <div class="orig-lbl" style="margin-top:10px">ATS FPL 15항</div><div class="rc-src">${esc(rc.fplStr)}</div></div>`;
-  h += `<p class="note">판정 기준: 지점 이름(좌표는 39N160E·N39E160 등 표기 통일)과 각 지점으로 들어오는 항로를 비교합니다. FPL에만 있는 지점이라도 앞뒤가 같은 항로(예: W28 KEVOB W28)이면 step climb·descent 지점으로 보고 일치로 표시합니다. 항로 내부 경유 지점은 데이터베이스가 없어 navlog 순서로만 확인합니다.</p>`;
+  h += `<p class="note">판정 기준: 지점 이름(좌표는 39N160E·N39E160 등 표기 통일)과 각 지점으로 들어오는 항로를 비교합니다. FPL에만 있는 지점이라도 앞뒤가 같은 항로(예: W28 KEVOB W28)이면 step climb·descent 지점으로 보고 일치로 표시합니다. 이름이 달라도 좌표가 같으면(예: 5N310 = 5330N11000W, 좌표는 navlog에서 읽음) '일치(좌표)'로 표시하고 "waypoint 이름은 다르지만 좌표 일치"라고 적습니다. 항로 내부 경유 지점은 데이터베이스가 없어 navlog 순서로만 확인합니다.</p>`;
   return h;
 }

@@ -21,7 +21,7 @@ NOTAM 패키지를 **관련 / 검토 / 제외**로 나누고, 원문과 한국�
 - **PDF 열기**: NOTAM 패키지가 포함된 OFP PDF 한 개, 또는 OFP와 NOTAM PDF를 함께 선택
 - 탭: 경로·FIR / 출발·도착·교체 / REFILE·ERA / 제외됨 / 전체 / **항로 대조** / **MEL/CDL** / **INIT** / **FUEL & LOAD** / **EDTO**(EDTO 비행일 때만) / **REFILE 연료**(REFILE 비행일 때만)
 - **항로 대조**: OFP의 company route(`RKSI..NOPIK Y697 … DEBH2B EDDF`)와 ATS FPL 15항을 지점·항로 단위로 비교
-  - 좌표 표기 통일(39N160E = N39E160), ARINC 6자 약식 절차명(DEBH2B = DEBHI2B)은 '일치(약식 표기)'
+  - 좌표 표기 통일(39N160E = N39E160), 이름이 달라도 좌표가 같으면 '일치(좌표)' — "waypoint 이름은 다르지만 좌표 일치" 표시(5N310 = 5330N11000W), ARINC 6자 약식 절차명(DEBH2B = DEBHI2B)은 '일치(약식 표기)'
   - FPL에만 있는 지점이라도 앞뒤가 같은 항로(W28 KEVOB W28)이면 step climb·descent 지점으로 보고 일치 처리(navlog 순서로 확인)
   - 속도·고도 변경점 표: 미터 고도(S/M)는 METER/FEET CONVERSION TABLE(China/Mongolia) 기준으로 미터와 FL·ft를 함께 표시, navlog 순항 FL과 비교
   - OFP 안 ATS FPL 사본끼리 15항이 다르면 경고

@@ -1,5 +1,5 @@
 // route.js — OFP company route ↔ ATS FPL(15항) 대조 (DOM 없음, 브라우저·Node 공용)
-export const ROUTE_VERSION = '1.0.0';
+export const ROUTE_VERSION = '1.1.0';
 
 const AWY_RE = /^U?[A-Z]{1,3}\d{1,4}[A-Z]?$/;     // Y697, UM11, OTR7 …
 const PROC_RE = /^[A-Z]{3,5}\d{1,2}[A-Z]?$/;       // DEBHI2B, IRNMN2 (경로 처음·끝에서만 절차로 봄)
@@ -24,6 +24,21 @@ function navKey(w) {
   if (k) return k;
   if (/^(\d{2}[NESW]\d{2}|\d{4}[NESW])$/.test(w.name) && w.lat != null) return `${dm(w.lat, 2)}${w.lat < 0 ? 'S' : 'N'}${dm(w.lon, 3)}${w.lon < 0 ? 'W' : 'E'}`;
   return w.name;
+}
+
+// 좌표 문자열 → {lat, lon} (도). 39N160E · 5330N11000W · N53W110 · N5330W11000
+export function latlonOf(t) {
+  const k = latlonKey(t); if (!k) return null;
+  const m = /^(\d{2})(\d{2})([NS])(\d{3})(\d{2})([EW])$/.exec(k);
+  return { lat: (+m[1] + +m[2] / 60) * (m[3] === 'S' ? -1 : 1), lon: (+m[4] + +m[5] / 60) * (m[6] === 'W' ? -1 : 1) };
+}
+// 좌표 같음 판정: 0.05분(약 0.1NM) 이내
+const sameLL = (a, b) => !!(a && b) && Math.abs(a.lat - b.lat) < 0.001 && Math.abs(a.lon - b.lon) < 0.001;
+// 표시용: N53°30.0′ W110°00.0′
+export function fmtLL(ll) {
+  if (!ll) return '';
+  const f = (v, w, P, N) => { const a = Math.abs(v), d = Math.floor(a + 1e-9), m = (a - d) * 60; return `${v < 0 ? N : P}${String(d).padStart(w, '0')}°${m.toFixed(1).padStart(4, '0')}′`; };
+  return `${f(ll.lat, 2, 'N', 'S')} ${f(ll.lon, 3, 'E', 'W')}`;
 }
 
 /* ---------------- 속도·고도 표기 ---------------- */
@@ -166,14 +181,16 @@ function procMatch(a, b) {
   return j === s.length && s[0] === l[0] ? 'abbr' : 'diff';
 }
 // LCS 정렬
+// 같은 지점: 이름(키)이 같거나, 이름은 달라도 좌표가 같음
+const samePt = (a, b) => a.key === b.key || sameLL(a.ll, b.ll);
 function align(A, B) {
   const n = A.length, m = B.length;
   const dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
-    dp[i][j] = A[i].key === B[j].key ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    dp[i][j] = samePt(A[i], B[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
   const out = []; let i = 0, j = 0;
   while (i < n || j < m) {
-    if (i < n && j < m && A[i].key === B[j].key) { out.push([A[i++], B[j++]]); }
+    if (i < n && j < m && samePt(A[i], B[j])) { out.push([A[i++], B[j++]]); }
     else if (j < m && (i >= n || dp[i][j + 1] >= dp[i + 1][j])) out.push([null, B[j++]]);
     else out.push([A[i++], null]);
   }
@@ -210,8 +227,13 @@ export function compareRoutes(T, ofp = {}) {
   res.head = head;
 
   // 경로 지점
-  const nav = (ofp.wpts || []).map(w => ({ ...w, key: navKey(w) }));
+  const nav = (ofp.wpts || []).map(w => ({ ...w, key: navKey(w), ll: w.lat != null && w.lon != null ? { lat: w.lat, lon: w.lon } : null }));
+  // 지점 좌표: 좌표 표기면 그대로, 이름이면 navlog에서 (같은 이름 또는 전체 이름)
+  const llOf = p => latlonOf(p.id) || (nav.find(w => w.key === p.key || w.name === p.id || w.fullName === p.id) || {}).ll || null;
+  for (const p of [...co.pts, ...fp.pts]) { p.ll = llOf(p); p.llSrc = latlonOf(p.id) ? 'id' : p.ll ? 'nav' : null; }
+  // navlog 위치: 이름(키) → 없으면 좌표
   const navIdx = k => nav.findIndex(w => w.key === k);
+  const navOf = p => { const i = navIdx(p.key); return i >= 0 || !p.ll ? i : nav.findIndex(w => sameLL(w.ll, p.ll)); };
   const sa = skeleton(co.pts.map(p => ({ ...p }))), sb = skeleton(fp.pts.map(p => ({ ...p })));
   const pairs = align(sa, sb);
   let prevA = null, prevB = null;
@@ -219,6 +241,10 @@ export function compareRoutes(T, ofp = {}) {
     const row = { co: a, fpl: b, st: 'ok', msg: [] };
     if (a && b) {
       const va = a.via, vb = b.via;
+      if (a.key !== b.key) { // 이름은 다르고 좌표가 같아 짝지어진 지점
+        row.coord = true;
+        row.msg.push(`waypoint 이름은 다르지만 좌표 일치: ${a.id} = ${b.id} (${fmtLL(a.ll)})`);
+      }
       const sameVia = va === vb || (prevA && prevB && prevA.key === prevB.key && va === vb);
       if (!prevA !== !prevB) { /* 첫 지점 이전 정렬 깨짐 */ }
       if (va !== vb) {
@@ -231,21 +257,25 @@ export function compareRoutes(T, ofp = {}) {
       if (prevA && prevB && prevA.key !== prevB.key && !sameVia) { /* 이미 불일치 행에서 표시됨 */ }
       // FPL에만 있는 같은 항로 내 지점 → 일치(step 지점)
       for (const p of b.inners || []) {
-        if (a.inners?.some(x => x.key === p.key)) continue;
-        const iP = prevB ? navIdx(prevB.key) : -1, iX = navIdx(p.key), iN = navIdx(b.key);
+        if (a.inners?.some(x => samePt(x, p))) continue;
+        const iP = prevB ? navOf(prevB) : -1, iX = navOf(p), iN = navOf(b);
         const onNav = iX >= 0 && (iP < 0 || iP < iX) && (iN < 0 || iX < iN);
         row.msg.push(`${p.id}: ${vb} 항로 안 지점${p.sl ? '(속도·고도 변경)' : ''} — 일치로 봄${iX < 0 ? ' · navlog에 없음, 확인 필요' : onNav ? '' : ' · navlog 순서 확인 필요'}`);
         if (iX < 0 || !onNav) row.st = row.st === 'bad' ? 'bad' : 'chk';
       }
+      for (const p of b.inners || []) {
+        const q = a.inners?.find(x => x.key !== p.key && samePt(x, p));
+        if (q) row.msg.push(`waypoint 이름은 다르지만 좌표 일치: ${q.id} = ${p.id} (${fmtLL(p.ll)})`);
+      }
       for (const p of a.inners || []) {
-        if (b.inners?.some(x => x.key === p.key)) continue;
+        if (b.inners?.some(x => samePt(x, p))) continue;
         row.msg.push(`${p.id}: company route의 ${va} 항로 안 지점 (FPL에는 생략) — 일치로 봄`);
       }
       prevA = a; prevB = b;
     } else if (a) {
-      row.st = 'bad'; row.msg.push(`FPL에 없음 (company: ${a.via} ${a.id})`);
+      row.st = 'bad'; row.msg.push(`FPL에 없음 (company: ${a.via} ${a.id}${a.ll ? ` · ${fmtLL(a.ll)}` : ''})`);
     } else {
-      row.st = 'bad'; row.msg.push(`company route에 없음 (FPL: ${b.via} ${b.id})`);
+      row.st = 'bad'; row.msg.push(`company route에 없음 (FPL: ${b.via} ${b.id}${b.ll ? ` · ${fmtLL(b.ll)}` : ''})`);
     }
     res.rows.push(row);
   }
@@ -261,7 +291,7 @@ export function compareRoutes(T, ofp = {}) {
   };
   if (fp.init) lv.push({ at: fp.dep || '출발', sl: fp.init, first: true, ...look(0, fp.init.lvl?.fl) });
   for (const p of fp.pts) if (p.sl) {
-    const i = navIdx(p.key);
+    const i = navOf(p);
     lv.push({ at: p.id, sl: p.sl, ...(i >= 0 ? look(i + 1, p.sl.lvl?.fl) : { nav: null, noNav: true }) });
   }
   res.levels = lv;
