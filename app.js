@@ -28,7 +28,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.22.4';
+const APP_VERSION = '1.22.5';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -43,7 +43,9 @@ let state = { decOpen: store.get('nf.decOpen', true), lines: null, prep: null, n
 // 상태 표시: '오프라인 사용 가능'은 이 페이지가 실제로 서비스워커 제어 아래에 있고 캐시에 index.html이 있을 때만 표시
 // (브라우저·홈 화면 앱마다 캐시가 따로이므로, Safari·Chrome 각각 온라인에서 한 번 열어 이 표시를 확인해야 함)
 let swState = '';
-const swMsg = () => { $('#offline').textContent = (navigator.onLine ? '' : '오프라인 · ') + swState; };
+// 상태 옆에 지금 실행 중인 앱 버전도 표시 (홈 화면 앱이 새 버전을 받았는지 확인용)
+// 온라인·오프라인 구분 없이 같은 문구 (사용자 결정): 오프라인 사용 가능 · v1.22.5
+const swMsg = () => { $('#offline').textContent = [swState, `v${APP_VERSION}`].filter(Boolean).join(' · '); };
 async function checkOffline() {
   if (!('serviceWorker' in navigator)) { swState = '이 브라우저는 오프라인 저장 미지원'; return swMsg(); }
   if (location.protocol !== 'https:') return;
