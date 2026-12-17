@@ -85,7 +85,7 @@ export function parseEdto(T, ofp = {}) {
     let e = r.etps.find(x => x.n === n);
     if (!e) { e = { n, a1: m[1], a2: m[2] }; r.etps.push(e); }
     if (e.det) continue; // 사본 중복
-    let j = i + 1; while (j < T.length && !DET.test(T[j]) && !/WIND AND TEMPERATURE SUMMARY|^NOTAM PACKAGE|^\(FPL-/.test(T[j]) && j < i + 60) j++;
+    let j = i + 1; while (j < T.length && !DET.test(T[j]) && !/WIND AND TEMPERATURE SUMMARY|^(?:[A-Z]+ ){0,2}NOTAM PACKAGE|^\(FPL-/.test(T[j]) && j < i + 60) j++;
     const D = T.slice(i, j); e.det = D.join('\n');
     for (const t of D) {
       let x = /^ETP LOCATION\s+([NS])(\d{2}) (\d{2}\.\d) ([EW])(\d{3}) (\d{2}\.\d)\s+ETE\s+(\d{2})\.(\d{2})/.exec(t);
@@ -151,7 +151,7 @@ export function parseEdto(T, ofp = {}) {
   const ni = T.findIndex(t => /(EDTO|ETOPS) Chart|MIN (EDTO|ETOPS) APPLIED/i.test(t));
   if (ni >= 0) {
     for (let k = ni; k <Math.min(T.length, ni + 14); k++) {
-      if (k > ni && (/^\d{1,2}\s*\.\s+[A-Z][A-Z /&()-]{3,}$/.test(T[k]) || /^END OF PACKAGE|^NOTAM PACKAGE/.test(T[k]))) break;
+      if (k > ni && (/^\d{1,2}\s*\.\s+[A-Z][A-Z /&()-]{3,}$/.test(T[k]) || /^END OF (?:[A-Z]+ ){0,3}(?:NOTAM )?PACKAGE|^(?:[A-Z]+ ){0,2}NOTAM PACKAGE/.test(T[k]))) break;
       r.notes.push(T[k].trim());
     }
   }

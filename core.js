@@ -24,7 +24,7 @@ export async function extractLines(pdfjs, data, onProgress) {
       if (seenNavlog && seenPkgEnd && lines.slice(0, 3).some(t => /^CFP PLAN\b/.test(t))) { stopAt = p; break; }
       for (const t of lines) {
         if (!seenNavlog && /^DIST LATITUDE MC/.test(t)) seenNavlog = true;
-        if (/^END OF NOTAM PACKAGE/.test(t)) seenPkgEnd = true;
+        if (PKG_END_RE.test(t)) seenPkgEnd = true;
         out.push({ t, p });
       }
       onProgress && onProgress(p, N);
@@ -261,27 +261,44 @@ function listAfter(T, re) {
 const NOTAM_HDR = /^(?:(\d+)\.\s*)?(\d{2}[A-Z]{3}\d{2} \d{2}:\d{2}) - (UFN|PERM|\d{2}[A-Z]{3}\d{2} \d{2}:\d{2})(?:\s*(EST))?\s+([A-Z]{4})\s+(.+)$/;
 const SECT_HDR = /^\[(DEP|DEST|ALTN|REFILE|ERA|FIR|ENR|EDTO|ETOPS|TALT|DALT)\]\s*([A-Z]{4})\/?\s*(.*)$/;
 const CAT_HDR = /^[◼■□▪▣◾●]\s*(.+)$/;
-const PKG_LINE = /^(NOTAM PACKAGE \d+|END OF NOTAM PACKAGE|.*PRINTED AT|FIR: |ERA: |REFILE: |DEP: )/;
+// 패키지 머리: 아시아나 "NOTAM PACKAGE 1" / 대한항공 "KOREAN AIR NOTAM PACKAGE 1" (끝: "END OF [KOREAN AIR] NOTAM PACKAGE 1 FOR …")
+export const PKG_START_RE = /^(?!END OF )(?:[A-Z]+ ){0,3}NOTAM PACKAGE (\d+)\b/;
+export const PKG_END_RE = /^END OF (?:[A-Z]+ ){0,3}NOTAM PACKAGE\b/;
+const PKG_LINE = /^(.*PRINTED AT|FIR: |ERA: |REFILE: |EDTO: |ETOPS: |DEP: )/;
+const PAGE_NO = /^Page \d+$/; // 대한항공 OFP 쪽 번호 줄
+// 대한항공 보안 정보 섹션 머리 "SECY / SECURITY INFORMATION, REPUBLIC OF KOREA" (괄호 머리 없음)
+const SECY_HDR = /^(SECY)\s*\/\s*(.+)$/;
+// 유효기간과 "지역 번호"가 두 줄로 나뉜 머리 (예: "1. 30NOV26 15:00 - 31DEC26 14:59" + "SECY COAD08/26")
+const NOTAM_HDR_HEAD = /^(?:\d+\.\s*)?\d{2}[A-Z]{3}\d{2} \d{2}:\d{2} - (?:UFN|PERM|\d{2}[A-Z]{3}\d{2} \d{2}:\d{2})(?:\s*EST)?$/;
 
 export function parseNotams(L) {
   const T = L.map(l => l.t), P = L.map(l => l.p);
-  const first = T.findIndex(t => /^NOTAM PACKAGE \d+/.test(t));
+  const first = T.findIndex(t => PKG_START_RE.test(t));
   if (first < 0) return { notams: [], sections: [] };
-  let lastEnd = -1; T.forEach((t, i) => { if (/^END OF NOTAM PACKAGE/.test(t)) lastEnd = i; });
+  let lastEnd = -1; T.forEach((t, i) => { if (PKG_END_RE.test(t)) lastEnd = i; });
   const end = lastEnd > first ? lastEnd : T.length;
   const notams = [], sections = [];
   let sect = null, cat = null, cur = null, pkg = null;
   const close = () => { if (cur) { finishNotam(cur); notams.push(cur); cur = null; } };
   for (let i = first; i <= end && i < T.length; i++) {
-    const t = T[i];
+    let t = T[i];
+    if (sect && NOTAM_HDR_HEAD.test(t) && i + 1 < T.length && /^[A-Z]{4}\s+\S/.test(T[i + 1]) && NOTAM_HDR.test(t + ' ' + T[i + 1])) { t = t + ' ' + T[i + 1]; i++; }
     let m;
-    if ((m = /^NOTAM PACKAGE (\d+)/.exec(t))) { close(); pkg = +m[1]; sect = null; cat = null; continue; }
+    if ((m = PKG_START_RE.exec(t))) { close(); pkg = +m[1]; sect = null; cat = null; continue; }
+    if (PKG_END_RE.test(t)) { close(); continue; }
+    if (PAGE_NO.test(t)) continue;
     if (PKG_LINE.test(t)) { close(); continue; }
     if ((m = SECT_HDR.exec(t))) {
       close(); cat = null;
       sect = { type: m[1], icao: m[2], name: m[3].replace(/^[A-Z]{3}\/\s*/, '').trim(), pkg, note: '' };
       sections.push(sect); continue;
     }
+    if ((m = SECY_HDR.exec(t))) {
+      close(); cat = null;
+      sect = { type: 'SECY', icao: m[1], name: m[2].trim(), pkg, note: '' };
+      sections.push(sect); continue;
+    }
+    if (sect && sect.type === 'SECY' && !cur && t === 'COMPANY ADVISORY') { cat = t; continue; }
     if ((m = CAT_HDR.exec(t))) { close(); cat = m[1].trim(); continue; }
     if ((m = NOTAM_HDR.exec(t)) && sect) {
       close();
@@ -791,7 +808,7 @@ export function analyze(n, ctx) {
 }
 
 export function sectKo(s) {
-  return { DEP: '출발', DEST: '목적지', ALTN: '교체', REFILE: 'REFILE', ERA: 'ERA', FIR: 'FIR', ENR: '항로' }[s] || s;
+  return { DEP: '출발', DEST: '목적지', ALTN: '교체', REFILE: 'REFILE', ERA: 'ERA', FIR: 'FIR', ENR: '항로', SECY: '보안' }[s] || s;
 }
 
 // 파싱(한 번) → 판정(설정이 바뀔 때마다)

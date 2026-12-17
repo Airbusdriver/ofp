@@ -20,7 +20,7 @@
 ## 저장소와 배포
 - 저장소: https://github.com/Airbusdriver/ofp (main 브랜치 루트)
 - 웹 주소: https://airbusdriver.github.io/ofp/
-- 현재 버전: v1.22.6 (2026-12-17, 구형 iOS Safari에서 PDF가 안 열리던 문제 수정 — ReadableStream for-await 보완 코드 rs-polyfill.js를 본 페이지와 워커(pdf.worker.entry.mjs)에 먼저 로드) — v1.22.5 맨 위 '오프라인 사용 가능' 옆에 실행 중인 앱 버전 표시) — v1.22.4 REFILE 결심점이 좌표 지점일 때 navlog 매칭·요약 표 읽기 수정, v1.22.3 OFP를 열면 항로 대조 탭부터, v1.22.2 BRIEF 대본 문구를 사용자 수정본으로 교체, v1.22.1 항로 대조 — 이름이 달라도 좌표가 같으면 일치, v1.22.0 BRIEF 탭(합동 브리핑 대본), v1.21.2 지도 iPad 터치 먹통 수정, v1.21.1 지도 공항 누르는 영역 크기 수정, v1.21.0 지도에 좌표 없는 NOTAM을 지점·항로 이름 기준으로 표시, v1.20.1 지도 배경 데이터, v1.20.0 정보줄 공항 이름 한국어/영어, v1.19.1 지도에서 NOTAM 누르면 해석·원문 전체 표시, v1.19.0 지도 탭(배경 레이어는 mapdata/ 별도 파일), v1.18.0 NOTAM 그룹 모두 접기/모두 펼치기, v1.17.1 정보줄 3줄 재배치 + 등록부호, v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 v1.19.1 이후 ofp로 변경)
+- 현재 버전: v1.22.7 (2026-12-17, 대한항공 OFP NOTAM 패키지 인식 — `KOREAN AIR NOTAM PACKAGE n` / `END OF KOREAN AIR NOTAM PACKAGE n` 머리(core.js PKG_START_RE·PKG_END_RE), `Page n` 쪽 번호 줄 무시, `EDTO:` 목록 줄, 두 줄로 나뉜 NOTAM 머리 합치기, `SECY / SECURITY INFORMATION` 보안 섹션(출발·도착·교체 탭, 그룹 '보안')) — v1.22.6 (2026-12-17, 구형 iOS Safari에서 PDF가 안 열리던 문제 수정 — ReadableStream for-await 보완 코드 rs-polyfill.js를 본 페이지와 워커(pdf.worker.entry.mjs)에 먼저 로드) — v1.22.5 맨 위 '오프라인 사용 가능' 옆에 실행 중인 앱 버전 표시) — v1.22.4 REFILE 결심점이 좌표 지점일 때 navlog 매칭·요약 표 읽기 수정, v1.22.3 OFP를 열면 항로 대조 탭부터, v1.22.2 BRIEF 대본 문구를 사용자 수정본으로 교체, v1.22.1 항로 대조 — 이름이 달라도 좌표가 같으면 일치, v1.22.0 BRIEF 탭(합동 브리핑 대본), v1.21.2 지도 iPad 터치 먹통 수정, v1.21.1 지도 공항 누르는 영역 크기 수정, v1.21.0 지도에 좌표 없는 NOTAM을 지점·항로 이름 기준으로 표시, v1.20.1 지도 배경 데이터, v1.20.0 정보줄 공항 이름 한국어/영어, v1.19.1 지도에서 NOTAM 누르면 해석·원문 전체 표시, v1.19.0 지도 탭(배경 레이어는 mapdata/ 별도 파일), v1.18.0 NOTAM 그룹 모두 접기/모두 펼치기, v1.17.1 정보줄 3줄 재배치 + 등록부호, v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 v1.19.1 이후 ofp로 변경)
 - 오프라인 주의: 주소는 반드시 끝에 / 를 붙인 https://airbusdriver.github.io/ofp/ 로 연다. / 없는 주소는 서비스워커 범위 밖이라 오프라인에서 열리지 않는다(GitHub 리디렉트가 온라인에서만 동작).
 - **반영 방식(사용자 결정):** 앱 동작에 영향이 없는 변경(CLAUDE.md·README·.gitignore 등 문서·설정)은 PR 없이 main에 바로 올린다. 앱 코드(HTML·JS·sw.js 등)를 바꾸는 변경은 브랜치에서 PR을 열어 사용자 확인을 받은 뒤 합친다.
 - **버전 표시(v1.22.5):** 맨 위 상태 표시(`#offline`)에 `오프라인 사용 가능 · v1.22.5`처럼 실행 중인 app.js의 APP_VERSION을 붙인다. 온라인·오프라인 구분 없이 같은 문구(사용자 결정, '오프라인 · ' 머리 없음). 홈 화면 앱이 새 버전을 받았는지 여기서 확인한다
@@ -34,7 +34,7 @@
 - FMS 관련 탭은 **FMS 초기 셋업 전용**이다. 로드시트 입력이나 재계산은 고려하지 않는다.
 
 ## 하는 일
-OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL 항로, navlog 지점, 좌표 구역, FIR 진입시각(EET), 통과 고도, D) 운용시간으로 NOTAM을 관련 / 검토 / 제외로 나누고, 원문과 해석을 함께 보여준다. 처리는 모두 기기 안(iPad Safari·Chrome)에서 오프라인으로 한다.
+OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공은 KOREAN AIR NOTAM PACKAGE 1~3)를 열면 FPL 항로, navlog 지점, 좌표 구역, FIR 진입시각(EET), 통과 고도, D) 운용시간으로 NOTAM을 관련 / 검토 / 제외로 나누고, 원문과 해석을 함께 보여준다. 처리는 모두 기기 안(iPad Safari·Chrome)에서 오프라인으로 한다.
 
 ### 탭 순서
 경로·FIR / 출발·도착·교체 / REFILE·ERA / 제외됨 / 전체 / 지도 / BRIEF / 항로 대조 / MEL/CDL / WX / INIT / FUEL & LOAD / (EDTO) / (REFILE 연료) / SR
@@ -222,6 +222,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식)를 열면 FPL
 - v1.16.1 FIR 칩 (AAR204 RKSI→KLAX 14NOV26, 원본 64쪽 PDF): 칩 5개 RKRR 1230Z · RJJJ 1309Z · KZAK 1549Z · KZOA 2109Z · KZLA 2148Z (패키지 `FIR:` 줄과 일치, EET RJJJ0039·KZAK0319·KZOA0839·KZLA0918과 일치). 경로·FIR 탭 44 = 6+9+13+3+13. 수정 전에는 RKRR·RJJJ 두 개뿐이었음
 - v1.16.0 출발·도착·교체 칩 (AAR204): ETD RKSI 1230Z · ETA KLAX 2220Z · ALTN ETA KONT 2242Z(ALTN/KONT 00.22). AAR541 기본 ETA 1529Z → ALTN ETA EDFH 1548Z, 이륙 0610 입력 시 ETD 0610 · ETA 1914Z · ALTN ETA 1933Z
 - v1.22.4 REFILE 좌표 결심점 (AAR222 RKSI→KORD/KJFK 14DEC26, 원본 PDF): 결심점 N46W090 = navlog 4690N, 통과 1056Z(ETD 2355Z + 11:01), 경고 없음. 대조 4건 일치 — N46W090→KJFK RQRD 0350 = 182+107+52+9, VFR 0243 = 182+52+9, RKSI→KORD RQRD 1886 = 1562+43+148+53+80, navlog R/F 0473 = PLANNED R/F. NAR 26.9(0243 + 26). RIF 이름 없이 좌표만으로도 4690N 매칭. AAR541 결과 변화 없음, AAR204(비REFILE) REFILE 탭 없음
+- v1.22.7 대한항공 KE084 JFK→ICN 17DEC26 (101쪽, 77W HL8010, REFILE·EDTO): NOTAM 405건 전부 읽음(pdftotext 머리 목록과 일치), 패키지 FIR KZNY·KZBW·CZYZ·CZWG·CZEG·PAZA·RJJJ·RKRR, ERA 13, REFILE RJAA·RJBB. 탭 숫자 경로·FIR 85 · 출발·도착·교체 110(보안 SECY 1 포함) · REFILE·ERA 191 · 제외 19. 원문에 쪽 번호·패키지 줄 섞임 0건. 헤드리스 Chrome 모든 탭 콘솔 오류 없음
 - v1.11.0 이륙시간 입력 (AAR541): 기본 ETA 1529Z. 이륙 0610 입력 시 ETA 1914Z · RKRR 0610Z · ZSHA 0634Z…, FIR NOTAM 관련 8→6. 잘못된 값(2575)은 빨간 칸, 계산 미반영.
 
 ## 앞으로 할 것

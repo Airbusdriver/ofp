@@ -18,7 +18,7 @@ function ddToMs(dd, hh, mm, ref) {
 const SEC_RE = /^(DEPARTURE|ARRIVAL|ALTERNATE|ENROUTE) WEATHER\b/;
 const REC_RE = /^(TAF|METAR|SPECI)\b/;
 const GRP_RE = /^(BECMG|TEMPO|INTER|PROB\d{2}(?:\s+TEMPO)?|FM\d{6})\b/;
-const STOP_RE = /^(w in te m|s ig w x|a s c\b|c ro s s|NOTAM PACKAGE|DISPATCH RELEASE)/i;
+const STOP_RE = /^(w in te m|s ig w x|a s c\b|c ro s s|(?:KOREAN AIR )?NOTAM PACKAGE|DISPATCH RELEASE)/i;
 
 export function parseWx(T, ofp = {}) {
   const r = { warnings: [], altnMin: null, ok: false, dep: null, dest: null, altn: null, extra: [], all: [] };
