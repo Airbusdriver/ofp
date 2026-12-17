@@ -1,3 +1,4 @@
+import './rs-polyfill.js';
 import * as pdfjs from './pdf.min.mjs';
 import { extractLines, prepare, evaluate, fmtZ, DEFAULTS, CORE_VERSION, cleanLines } from './core.js';
 import { compareRoutes } from './route.js';
@@ -27,8 +28,8 @@ import { decodeEN } from './decode.js';
 import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
-pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
-const APP_VERSION = '1.22.5';
+pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
+const APP_VERSION = '1.22.6';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
