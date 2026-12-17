@@ -1,6 +1,6 @@
 import './rs-polyfill.js';
 import * as pdfjs from './pdf.min.mjs';
-import { extractLines, prepare, evaluate, fmtZ, DEFAULTS, CORE_VERSION, cleanLines } from './core.js';
+import { extractLines, prepare, evaluate, fmtZ, DEFAULTS, CORE_VERSION, cleanLines, PKG_START_RE } from './core.js';
 import { compareRoutes } from './route.js';
 import { renderRouteCheck } from './route-view.js';
 import { parseFuel } from './fuel.js';
@@ -29,7 +29,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.22.6';
+const APP_VERSION = '1.22.7';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -106,7 +106,7 @@ async function loadFiles(files) {
       all = all.concat(lines.map(l => ({ t: l.t, p: l.p, f: k })));
     }
     // OFP가 먼저, NOTAM 패키지가 뒤에 오도록 파일 순서 정리
-    const hasPkg = k => all.some(l => l.f === k && /^NOTAM PACKAGE \d/.test(l.t));
+    const hasPkg = k => all.some(l => l.f === k && PKG_START_RE.test(l.t));
     if (files.length > 1) { const order = files.map((_, k) => k).sort((a, b) => hasPkg(a) - hasPkg(b)); all = order.flatMap(k => all.filter(l => l.f === k)); }
     state.lines = all.map(({ t, p }) => ({ t, p })); state.prep = null; state.tko = null;
     state.name = files.map(f => f.name).join(' + ');
@@ -165,13 +165,13 @@ const TABS = [
 const NOTAM_TABS = ['route', 'airport', 'alt', 'excluded', 'all', 'map'];
 function tabOfRaw(n) {
   if (n.sect === 'FIR' || n.sect === 'ENR') return 'route';
-  if (n.sect === 'DEP' || n.sect === 'DEST' || n.sect === 'ALTN') return 'airport';
+  if (n.sect === 'DEP' || n.sect === 'DEST' || n.sect === 'ALTN' || n.sect === 'SECY') return 'airport';
   return 'alt';
 }
 function tabOf(n) {
   if (n.a.status === 'excluded') return 'excluded';
   if (n.sect === 'FIR' || n.sect === 'ENR') return 'route';
-  if (n.sect === 'DEP' || n.sect === 'DEST' || n.sect === 'ALTN') return 'airport';
+  if (n.sect === 'DEP' || n.sect === 'DEST' || n.sect === 'ALTN' || n.sect === 'SECY') return 'airport';
   return 'alt';
 }
 
@@ -461,7 +461,7 @@ function renderList() {
   const groups = new Map();
   const firOrder = k => { const w = ctx.firWin[k]; return w ? w[0][0] : Infinity; };
   const keyOf = n => n.sect === 'FIR' || n.sect === 'ENR' ? `FIR|${n.sectIcao}` : `${n.sect}|${n.sectIcao}`;
-  const sectRank = state.tab === 'excluded' ? { FIR: 0, ENR: 0, DEP: 1, DEST: 2, ALTN: 3, REFILE: 4, ERA: 5 } : { DEP: 0, DEST: 1, ALTN: 2, REFILE: 3, ERA: 4, FIR: 5, ENR: 5 };
+  const sectRank = state.tab === 'excluded' ? { FIR: 0, ENR: 0, DEP: 1, DEST: 2, ALTN: 3, SECY: 3.5, REFILE: 4, ERA: 5 } : { DEP: 0, DEST: 1, ALTN: 2, SECY: 2.5, REFILE: 3, ERA: 4, FIR: 5, ENR: 5 };
   list.sort((a, b) => {
     const ra = sectRank[a.sect] ?? 9, rb = sectRank[b.sect] ?? 9;
     if (ra !== rb) return ra - rb;
