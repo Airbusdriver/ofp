@@ -1,5 +1,5 @@
 // A350 기번별 KE/OZ 기체 차이 (v1.23.0)
-// 출처: 「A350 대한항공·아시아나 기체 차이 정리」(KE/OZ A/C Difference, 운항훈련팀 2026.05.11)
+// 출처: 「A350 대한항공·아시아나 기체 차이 정리」(KE/OZ A/C Difference, 운항훈련팀 2026.05.11), FCD keys는 GEN-IFIT-00025413(04 MAR 20)
 // 표에 없는 기번은 추측하지 않고 "표에 없음"으로 표시한다. 새 기체가 들어오면 ACFT에 한 줄 추가.
 import { esc } from './interp.js';
 
@@ -26,6 +26,8 @@ const ACFT = {
   HL8597: ['KE', '0681', 'KE'], HL8598: ['KE', '0689', 'KE'], HL8746: ['KE', '0771', 'KE'],
 };
 const RMP_V2 = new Set(['HL8746']); // DRAIMS — 3호기 도입기에만 해당
+// Fan Cowl Doors(FCD) keys 장착 기체 (GEN-IFIT-00025413.0002001, 04 MAR 20). 나머지 13대(.0001001)는 No
+const FCD_KEYS = new Set(['HL8521', 'HL8522', 'HL8597', 'HL8598', 'HL8746']);
 export const ETOC_CONF = [['1', '1A+F', '18/12'], ['1', '1B+F', '18/16'], ['2', '2A', '18/18'], ['2', '2B', '18/20'], ['2', '2C', '18/23'], ['3', '3A', '18/26'], ['3', '3B', '18/28'], ['3', '3C', '18/30']];
 
 // reg: 등록부호(HLxxxx). fu: parseFuel 결과(OFP MTOW·MLDW·MZFW로 적용 WV 추정)
@@ -35,7 +37,7 @@ export function acftInfo(reg, fu) {
   const a = ACFT[reg.replace(/-/g, '').toUpperCase()];
   if (!a) return r;
   const [op, msn, g] = a, G = GROUP[g];
-  Object.assign(r, { found: true, op, msn, group: g, groupLabel: G.label, wv: G.wv, wvNote: G.note || '', etoc: op === 'KE', glazing: op === 'KE', rmp: RMP_V2.has(reg) ? 'V2' : 'V1' });
+  Object.assign(r, { found: true, op, msn, group: g, groupLabel: G.label, wv: G.wv, wvNote: G.note || '', etoc: op === 'KE', glazing: op === 'KE', rmp: RMP_V2.has(reg) ? 'V2' : 'V1', fcd: FCD_KEYS.has(reg) });
   // OFP 제한 중량 → kg, 해당 그룹 WV 중 MTOW·MLW·MZFW가 모두 ±0.5% 안이면 일치
   const w = fu && fu.ok && fu.w;
   if (w && w.mtow) {
@@ -63,6 +65,7 @@ export function renderAcft(A) {
   h += A.etoc ? ch('hi', 'ETOC <b>1A+F~3C</b>', 'Enhanced Takeoff Configuration — 추가 이륙 Slat/Flap CONF') : ch('off', 'ETOC 없음', 'OZ 기체: 표준 CONF');
   if (A.glazing) h += ch('', 'T/O Light Glazing', 'Nose gear Takeoff Light의 Glazing (KE)');
   h += A.rmp === 'V2' ? ch('hi', 'RMP <b>V2</b> DRAIMS', 'Digital Audio · RAD NAV → NAV 페이지 · Common Area SQWK') : ch('off', 'RMP V1', 'Analog Audio');
+  h += A.fcd ? ch('hi', 'FCD keys <b>Yes</b>', 'Fan Cowl Doors(FCD) keys 장착 (GEN-IFIT-00025413.0002001)') : ch('off', 'FCD keys No', 'Fan Cowl Doors(FCD) keys 없음 (GEN-IFIT-00025413.0001001)');
   h += `</div>`;
 
   // 자세히
@@ -77,5 +80,6 @@ export function renderAcft(A) {
     d += `</table><div class="note">PERF FLAPS 리스트만 바꾸면 Slat/Flap은 움직이지 않음 — 레버를 움직여야 반영. 같은 레버 위치(예: 2A→2B)는 RECYCLE FLAPS LEVER 메시지 → 레버를 다른 위치로 옮겼다가 복귀.</div>`;
   }
   if (A.rmp === 'V2') d += `<div class="acsub">RMP V2 (DRAIMS)</div><div class="note">LSK L4·R4와 Common Area(SQWK·IDENT·NAV 상태) 신설 · RAD NAV 버튼 → NAV 키 NAV 페이지(LS·VOR·ADF 하위 페이지, RETURN 복귀) · IDENT Generic Key · NAV Reception Knob 별도 · VHF3 옆 SELCAL RESET</div>`;
+  d += `<div class="acsub">Fan Cowl Doors (FCD) keys: ${A.fcd ? 'Yes' : 'No'}</div><div class="note">Yes: HL8521·HL8522·HL8597·HL8598·HL8746 / No: 그 외 OZ 13대 (GEN-IFIT-00025413, 04 MAR 20)</div>`;
   return h + `<details class="acdet"><summary>기체 차이 자세히</summary>${d}<div class="note">출처: ${esc(ACFT_SRC)}</div></details>`;
 }
