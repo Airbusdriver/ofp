@@ -22,6 +22,7 @@ import { parseBrief, CHECKLIST } from './brief.js';
 import { renderBrief, bindBrief } from './brief-view.js';
 import { buildMap } from './map.js';
 import { airName } from './airnames.js';
+import { acftInfo, renderAcft } from './acft.js';
 import { renderMap, bindMap } from './map-view.js';
 import { interpret, CAT_KO, esc, sectKo } from './interp.js';
 import { decodeEN } from './decode.js';
@@ -29,7 +30,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.22.7';
+const APP_VERSION = '1.23.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -144,6 +145,10 @@ function analyzeAndRender() {
     try { state.ed = parseEdto(T, state.prep.ofp); } catch (e) { console.error(e); state.ed = null; }
     try { state.rf = parseRefile(T, state.prep.ofp); } catch (e) { console.error(e); state.rf = null; }
     try { state.sr = parseSr(T); } catch (e) { console.error(e); state.sr = null; }
+    { // 기체 차이: 등록부호는 DISPATCH RELEASE(mel.reg), 없으면 FPL 18항 REG/
+      const rm = /\bREG\/([A-Z]{2}-?\d{3,5})\b/.exec(T.join('\n'));
+      try { state.ac = acftInfo((state.mel && state.mel.reg) || (rm && rm[1].replace('-', '')), state.fu); } catch (e) { console.error(e); state.ac = null; }
+    }
     try { state.bf = parseBrief(T, state.prep.ofp); } catch (e) { console.error(e); state.bf = null; }
     { const s = store.get('nf.brief', {}); state.bfF = s.k === tkoKey(state.prep.ofp) && s.v ? s.v : {}; } // 브리핑 입력값: 같은 OFP만 유지
     state.rfFob = '';
@@ -244,6 +249,7 @@ function render() {
       ${(ofp.flightType || []).map(t => `<span class="ftype">${esc(t)}</span>`).join('')}
       ${(state.mel && state.mel.reg) ? `<span class="reg" title="항공기 등록부호 (DISPATCH RELEASE)">${esc(state.mel.reg)}</span>` : ''}
     </div>
+    ${state.ac ? renderAcft(state.ac) : ''}
     <div class="apnames">${airLine('출발', ofp.dep)}${airLine('도착', ofp.dest)}${airLine('교체', ofp.altn)}</div>
     <div class="flt sub">
       <span class="kv">날짜 <b>${ofp.date != null ? fmtZ(ofp.date).slice(0, 5) + String(new Date(ofp.date).getUTCFullYear()).slice(2) : '—'}</b></span>
