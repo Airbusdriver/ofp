@@ -32,18 +32,21 @@ export const ETOC_CONF = [['1', '1A+F', '18/12'], ['1', '1B+F', '18/16'], ['2', 
 
 // reg: 등록부호(HLxxxx). fu: parseFuel 결과(OFP MTOW·MLDW·MZFW로 적용 WV 추정)
 export function acftInfo(reg, fu) {
-  const r = { reg: reg || null, found: false };
+  const r = { reg: reg ? reg.replace(/-/g, '').toUpperCase() : null, found: false };
   if (!reg) return r;
-  const a = ACFT[reg.replace(/-/g, '').toUpperCase()];
+  const a = ACFT[r.reg];
   if (!a) return r;
   const [op, msn, g] = a, G = GROUP[g];
-  Object.assign(r, { found: true, op, msn, group: g, groupLabel: G.label, wv: G.wv, wvNote: G.note || '', etoc: op === 'KE', glazing: op === 'KE', rmp: RMP_V2.has(reg) ? 'V2' : 'V1', fcd: FCD_KEYS.has(reg) });
+  Object.assign(r, { found: true, op, msn, group: g, groupLabel: G.label, wv: G.wv, wvNote: G.note || '', etoc: op === 'KE', glazing: op === 'KE', rmp: RMP_V2.has(r.reg) ? 'V2' : 'V1', fcd: FCD_KEYS.has(r.reg) });
   // OFP 제한 중량 → kg, 해당 그룹 WV 중 MTOW·MLW·MZFW가 모두 ±0.5% 안이면 일치
   const w = fu && fu.ok && fu.w;
   if (w && w.mtow) {
     const kg = v => v == null ? null : fu.unit === 'KG' ? v * fu.unitBase : v * fu.unitBase * 0.45359237;
     const o = { mtow: kg(w.mtow), mlw: kg(w.mldw), mzfw: kg(w.mzfw) };
     r.ofpW = o;
+    // 화면 표시용 lb (OFP가 100LBS면 원래 값 그대로, KG면 환산)
+    const lb = v => v == null ? null : fu.unit === 'KG' ? v * fu.unitBase / KG_PER_LB : v * fu.unitBase;
+    r.ofpLb = { mtow: lb(w.mtow), mlw: lb(w.mldw), mzfw: lb(w.mzfw) };
     const near = (x, y) => x == null || Math.abs(x - y) / y < 0.005;
     r.wvMatch = G.wv.filter(k => near(o.mtow, WV[k].mtow) && near(o.mlw, WV[k].mlw) && near(o.mzfw, WV[k].mzfw));
     r.wvOther = r.wvMatch.length ? [] : Object.keys(WV).filter(k => near(o.mtow, WV[k].mtow) && near(o.mlw, WV[k].mlw) && near(o.mzfw, WV[k].mzfw));
@@ -51,7 +54,10 @@ export function acftInfo(reg, fu) {
   return r;
 }
 
-const t1 = kg => (kg / 1000).toFixed(1);
+// 표시는 lb 기준(×1000 lb). 문서 값은 kg이라 환산 (1 lb = 0.45359237 kg)
+const KG_PER_LB = 0.45359237;
+const t1 = kg => (kg / KG_PER_LB / 1000).toFixed(1);
+const l1 = lb => (lb / 1000).toFixed(1);
 export function renderAcft(A) {
   if (!A.reg) return `<div class="acft none"><span class="acl">기체</span> OFP에서 등록부호를 찾지 못했습니다 — 기체 차이를 표시할 수 없습니다</div>`;
   if (!A.found) return `<div class="acft none"><span class="acl">기체</span> <b>${esc(A.reg)}</b> — A350 KE/OZ 기체 차이 표에 없는 기번입니다</div>`;
@@ -60,7 +66,7 @@ export function renderAcft(A) {
   const ch = (cls, txt, tip) => `<span class="ac ${cls}" title="${esc(tip)}">${txt}</span>`;
   let h = `<div class="acft"><span class="acl">기체</span>`;
   h += ch(A.op === 'KE' ? 'ke' : 'oz', `${A.op} 운영`, `${A.op} A350-941 · MSN ${A.msn}`);
-  h += ch('', `MSN <b>${esc(A.msn)}</b>`, 'Model 350-941');
+  h += ch('', `<b>${esc(A.reg)}</b> · MSN <b>${esc(A.msn)}</b>`, 'REG · MSN · Model 350-941');
   h += ch(wvWarn ? 'bad' : A.group === 'OZ-B' ? 'hi' : '', `${esc(A.groupLabel)} · <b>${esc(wvTxt)}</b>${wvWarn ? ' ?' : ''}`, wvWarn ? 'OFP 제한 중량이 이 기체의 WV와 맞지 않습니다 — 자세히 보기' : A.wvMatch && A.wvMatch.length ? 'OFP MTOW·MLDW·MZFW와 일치하는 Weight Variant' : '적용 가능한 Weight Variant (현재 MTOW는 조종실 Placard)');
   h += A.etoc ? ch('hi', 'ETOC <b>1A+F~3C</b>', 'Enhanced Takeoff Configuration — 추가 이륙 Slat/Flap CONF') : ch('off', 'ETOC 없음', 'OZ 기체: 표준 CONF');
   if (A.glazing) h += ch('', 'T/O Light Glazing', 'Nose gear Takeoff Light의 Glazing (KE)');
@@ -71,8 +77,8 @@ export function renderAcft(A) {
   // 자세히
   let d = `<table class="actbl"><tr><th>WV</th><th>MTOW</th><th>MLW</th><th>MZFW</th><th>Max Taxi</th></tr>`;
   for (const k of A.wv) { const v = WV[k], on = A.wvMatch && A.wvMatch.includes(k); d += `<tr class="${on ? 'on' : ''}"><td>${k}${on ? ' ✓' : ''}</td><td>${t1(v.mtow)}</td><td>${t1(v.mlw)}</td><td>${t1(v.mzfw)}</td><td>${t1(v.taxi)}</td></tr>`; }
-  if (A.ofpW) d += `<tr class="ofp"><td>OFP</td><td>${A.ofpW.mtow ? t1(A.ofpW.mtow) : '—'}</td><td>${A.ofpW.mlw ? t1(A.ofpW.mlw) : '—'}</td><td>${A.ofpW.mzfw ? t1(A.ofpW.mzfw) : '—'}</td><td></td></tr>`;
-  d += `</table><div class="note">단위 t(×1000 kg) · ${esc(A.wvNote || '')}${A.wvNote ? ' · ' : ''}최소 이륙중량 144.0 / 최소 착륙중량 127.0 공통 · 현재 MTOW는 조종실 Placard로 확인</div>`;
+  if (A.ofpW) d += `<tr class="ofp"><td>OFP</td><td>${A.ofpLb.mtow ? l1(A.ofpLb.mtow) : '—'}</td><td>${A.ofpLb.mlw ? l1(A.ofpLb.mlw) : '—'}</td><td>${A.ofpLb.mzfw ? l1(A.ofpLb.mzfw) : '—'}</td><td></td></tr>`;
+  d += `</table><div class="note">단위 ×1000 lb (문서 kg 값 환산) · ${esc(A.wvNote || '')}${A.wvNote ? ' · ' : ''}최소 이륙중량 ${t1(144000)} / 최소 착륙중량 ${t1(127000)} 공통 · 현재 MTOW는 조종실 Placard로 확인</div>`;
   if (wvWarn) d += `<div class="warn">OFP 제한 중량(MTOW·MLDW·MZFW)이 ${esc(A.groupLabel)} WV(${A.wv.join('·')})와 맞지 않습니다${A.wvOther.length ? ` — 다른 그룹 ${A.wvOther.join('·')}와 일치` : ''}. 등록부호·Placard를 확인하세요.</div>`;
   if (A.etoc) {
     d += `<div class="acsub">ETOC 이륙 CONF (Slat/Flap °) — FMS PERF FLAPS 리스트에서 선택, 첫 FLAPS 레버 조작 이후 표준 CONF만</div><table class="actbl"><tr><th>Lever</th><th>CONF</th><th>Slat/Flap</th></tr>`;
