@@ -1,6 +1,7 @@
 // 공항 이름표 — ICAO → 한국어/영어 도시명+공항명
 // 출처: 'PA 책자'(기장 방송 가이드 Rev.33, 2026.07.23) 5.1 · 5.2 공항 공식명칭 (src=b)
 //   · PA 책자의 코드는 IATA 3글자이므로 ICAO 4글자는 별도로 연결했다 (검증 목록: tools/airnames-list.mjs)
+//   · NGO(RJGG)는 사용자가 준 5.1 변경 표기(주부 센트레아 / CHUBU CENTRAIR, 2026-12-23)로 수정
 //   · 책자에 없는 공항(src=x)은 일반 지식으로 채운 것이라 화면에 '책자 외'로 표시한다
 // 행 형식: ICAO|IATA|한국어 도시|한국어 공항|ENGLISH CITY|ENGLISH AIRPORT|src
 // 도시명이 공항명에 이미 들어 있으면 화면에는 공항명만 쓴다 (책자 규칙)
@@ -91,7 +92,7 @@ EDDM|MUC|뮌헨|프란츠 요제프 슈트라우스|MUNICH|FRANZ JOSEF STRAUSS|b
 LIMC|MXP|밀라노|말펜사|MILAN|MALPENSA|b
 HKJK|NBO|나이로비|조모 케냐타|NAIROBI|JOMO KENYATTA|b
 NFFN|NAN|난디||NADI||b
-RJGG|NGO|나고야|주부|NAGOYA|CENTRAL JAPAN|b
+RJGG|NGO|나고야|주부 센트레아|NAGOYA|CHUBU CENTRAIR|b
 RJFU|NGS|나가사키||NAGASAKI||b
 ZSNJ|NKG|난징|난징 루커우|NANJING|NANJING LUKOU|b
 ZGNN|NNG|난닝|난닝 우쉬|NANNING|NANNING WUXU|b
