@@ -17,9 +17,10 @@ export const ATA = {
 
 const HEAD = /^\s*(\d{1,2})\s*\.\s*MEL\s*\/\s*CDL\s+ITEMS?\b/i;      // "3. MEL / CDL ITEMS"
 const NEXT = /^\s*\d{1,2}\s*\.\s+[A-Z][A-Z /&()-]{3,}$/;               // "4. FUEL BURN ADJUSTMENT"
-const ITEM = /^\s*-\s*([A-Z]{2,4})\s+([0-9A-Z][0-9A-Z-]*)\s*:\s*(.*)$/; // "- MEL 21-59-01A : …" / "- CDL 27-21 : …"
+// "- MEL 21-59-01A : …" / "- CDL 27-21 : …" / "- MEL 24-22-02A_350 : …" — 번호는 글자 종류를 제한하지 않는다(숫자 포함, 콜론 앞까지)
+const ITEM = /^\s*-\s*([A-Z]{2,4})\s+([^\s:]*\d[^\s:]*)\s*:\s*(.*)$/;
 const NIL = /^\s*-?\s*(NIL|NONE|N\/A|NO (MEL|CDL|ITEMS?)\b.*)\s*$/i;
-const TRUNC_LEN = 36; // OFP가 설명을 약 40자에서 자르는 경우 (pdf 추출 시 겹공백이 줄어 몇 자 짧아짐)
+const TRUNC_MIN = 36, TRUNC_MAX = 42; // OFP가 설명을 약 40자에서 자르는 경우 (pdf 추출 시 겹공백이 줄어 몇 자 짧아짐). 더 길거나 여러 줄이면 자르지 않는 양식
 
 const unbalanced = s => (s.match(/"/g) || []).length % 2 === 1 || (s.match(/\(/g) || []).length > (s.match(/\)/g) || []).length;
 
@@ -46,12 +47,17 @@ export function parseMel(T) {
     if (m) {
       const [, type, ref, desc] = m;
       const ch = (/^(\d{2})/.exec(ref) || [])[1] || null;
-      r.items.push({ type, ref, desc: desc.trim(), ata: ch, ataName: ch ? ATA[ch] || null : null, line: s });
+      r.items.push({ type, ref, desc: desc.trim(), ata: ch, ataName: ch ? ATA[ch] || null : null, line: s, lines: 1 });
     } else if (NIL.test(s)) r.nil = true;
-    else if (r.items.length) r.items[r.items.length - 1].desc += ' ' + s; // 이어지는 줄
-    else r.notes.push(s);
+    else if (r.items.length && !/^-/.test(s)) { const p = r.items[r.items.length - 1]; p.desc += ' ' + s; p.lines++; } // 이어지는 줄
+    else { // 형식을 못 읽은 줄 — 숨기거나 NIL로 처리하지 않고 원문 그대로 항목으로 보여준다
+      const ty = /^-?\s*(MEL|CDL)\b/.exec(s);
+      r.items.push({ type: ty ? ty[1] : '기타', ref: '—', desc: s.replace(/^-\s*/, ''), ata: null, ataName: null, line: s, lines: 1, unparsed: true });
+    }
   }
-  for (const it of r.items) it.trunc = it.desc.length >= TRUNC_LEN || unbalanced(it.desc);
+  for (const it of r.items) it.trunc = (it.lines === 1 && it.desc.length >= TRUNC_MIN && it.desc.length <= TRUNC_MAX) || unbalanced(it.desc);
+  const up = r.items.filter(i => i.unparsed).length;
+  if (up) r.warnings.push(`번호 형식을 읽지 못한 항목 ${up}건을 원문 그대로 표시했습니다. OFP 원문을 확인하세요.`);
   if (!r.items.length && !r.nil) r.nil = true; // 머리만 있고 항목 없음 → NIL로 표시
 
   // 디스패치 노트 중 MEL/CDL 관련 문장 (예: "CHECKED ABOVE MEL (NO RESTRICTION ON FLIGHT PLANNING)")
