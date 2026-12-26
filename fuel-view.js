@@ -26,7 +26,7 @@ export function renderFuel(fu, ofp, ctx) {
     <div class="fm-title">ACTIVE/FUEL&amp;LOAD</div>
     <div class="fm-r3"><span>GW</span>${grn('---.-')}<span>CG</span>${grn('--.-%')}<span>FOB</span>${grn('---.-')}</div>
     <div class="fm-grid">
-      <label>ZFW</label>${box(W(P.zfw), 'w')}<label>ZFWCG</label>${box('--.-<small>%</small>')}
+      <label>ZFW</label>${box(W(P.zfw), 'w')}<label>ZFWCG</label>${box(P.cg.toFixed(1) + '<small>%</small>')}
       <label>BLOCK</label>${box(W(P.block), 'w')}<span></span><span></span>
     </div>
     <hr>
@@ -54,7 +54,7 @@ export function renderFuel(fu, ofp, ctx) {
       <div class="fm-min"><div>MIN FUEL AT DEST</div>${box(W(P.minDest), 'w')}<div>EXTRA</div><div>${grn(W(P.extra), P.extra < 0 ? 'neg' : '')} ${grn(P.extraMin != null ? T(P.extraMin) : '', 'sm')}</div></div>
     </div>
   </div>
-  <div class="fm-legend note"><span class="fm-box mini">파란 사각형</span> FMS에 입력하는 값 · <b class="fm-lg">초록</b> FMS가 계산해 보여줄 값(대조용) · ZFWCG는 로드시트 값으로 입력</div>
+  <div class="fm-legend note"><span class="fm-box mini">파란 사각형</span> FMS에 입력하는 값 · <b class="fm-lg">초록</b> FMS가 계산해 보여줄 값(대조용) · ZFWCG는 고정값 30.0%</div>
   </div>`;
 
   // ---------- 무게 제한 ----------

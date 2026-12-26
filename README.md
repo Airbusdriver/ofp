@@ -34,7 +34,7 @@ NOTAM 패키지를 **관련 / 검토 / 제외**로 나누고, 원문과 한국�
   - EFOB DEST = OFP FOD, EFOB ALTN = FOD − ALTN FUEL (BLOCK − TAXI − TRIP 계산값과 대조)
   - MIN FUEL AT DEST = ALTN + FINAL, EXTRA = BLOCK − TAXI − TRIP − RTE RSV − ALTN − FINAL (= DISC + TANKERING)
   - OFP 합계 검증(RESERVE·RQD·PLN TAKEOFF·RAMP·FOD·TOW·LDW·ZFW)과 MZFW·MTOW·PLAN AGTOW·MLDW 여유 표시
-  - FMS 초기 셋업용: OFP 계획값만 표시(ZFWCG는 OFP에 없어 빈칸)
+  - FMS 초기 셋업용: OFP 계획값만 표시(ZFWCG는 OFP에 없어 30.0% 고정)
   - 참고: REFILE 결심점 필요 연료, CCF, DISC 사유, CI·속도, 예약 승객, 노선 연료 통계
 - **EDTO** (OFP 머리에 EDTO/ETOPS 표시가 있을 때만 나타남)
   - EDTO 지점: navlog의 EEP·ETP·EXP 좌표(OFP 표기 + Airbus LAT/LONG 입력 형식), ETO(UTC·경과), FL, 누적/잔여 거리, EFOB(R/F), 관련 공항(EEP=Entry, EXP=Exit, ETP=공항 쌍)
