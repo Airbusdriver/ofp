@@ -28,6 +28,9 @@ const ACFT = {
 const RMP_V2 = new Set(['HL8746']); // DRAIMS — 3호기 도입기에만 해당
 // Fan Cowl Doors(FCD) keys 장착 기체 (GEN-IFIT-00025413.0002001, 04 MAR 20). 나머지 13대(.0001001)는 No
 const FCD_KEYS = new Set(['HL8521', 'HL8522', 'HL8597', 'HL8598', 'HL8746']);
+// 'NO GLIDESLOPE CAPTURE DURING APPROACH' TAB 표시 기체 (사용자 지정, v1.23.4)
+const TAB_NO_GS = new Set(['HL8521', 'HL8522', 'HL8597', 'HL8598', 'HL8746']);
+export const TAB_NO_GS_TEXT = 'NO GLIDESLOPE CAPTURE DURING APPROACH';
 export const ETOC_CONF = [['1', '1A+F', '18/12'], ['1', '1B+F', '18/16'], ['2', '2A', '18/18'], ['2', '2B', '18/20'], ['2', '2C', '18/23'], ['3', '3A', '18/26'], ['3', '3B', '18/28'], ['3', '3C', '18/30']];
 
 // reg: 등록부호(HLxxxx). fu: parseFuel 결과(OFP MTOW·MLDW·MZFW로 적용 WV 추정)
@@ -37,7 +40,7 @@ export function acftInfo(reg, fu) {
   const a = ACFT[r.reg];
   if (!a) return r;
   const [op, msn, g] = a, G = GROUP[g];
-  Object.assign(r, { found: true, op, msn, group: g, groupLabel: G.label, wv: G.wv, wvNote: G.note || '', etoc: op === 'KE', glazing: op === 'KE', rmp: RMP_V2.has(r.reg) ? 'V2' : 'V1', fcd: FCD_KEYS.has(r.reg) });
+  Object.assign(r, { found: true, op, msn, group: g, groupLabel: G.label, wv: G.wv, wvNote: G.note || '', etoc: op === 'KE', glazing: op === 'KE', rmp: RMP_V2.has(r.reg) ? 'V2' : 'V1', fcd: FCD_KEYS.has(r.reg), tabNoGs: TAB_NO_GS.has(r.reg) });
   // OFP 제한 중량 → kg, 해당 그룹 WV 중 MTOW·MLW·MZFW가 모두 ±0.5% 안이면 일치
   const w = fu && fu.ok && fu.w;
   if (w && w.mtow) {
@@ -73,6 +76,7 @@ export function renderAcft(A) {
   h += A.rmp === 'V2' ? ch('hi', 'RMP <b>V2</b> DRAIMS', 'Digital Audio · RAD NAV → NAV 페이지 · Common Area SQWK') : ch('off', 'RMP V1', 'Analog Audio');
   h += A.fcd ? ch('hi', 'FCD keys <b>Yes</b>', 'Fan Cowl Doors(FCD) keys 장착 (GEN-IFIT-00025413.0002001)') : ch('off', 'FCD keys No', 'Fan Cowl Doors(FCD) keys 없음 (GEN-IFIT-00025413.0001001)');
   h += `</div>`;
+  if (A.tabNoGs) h += `<div class="actab-row"><span class="acl">TAB</span><span class="actab" title="${esc(A.reg)} 해당 TAB">${TAB_NO_GS_TEXT}</span></div>`;
 
   // 자세히
   let d = `<table class="actbl"><tr><th>WV</th><th>MTOW</th><th>MLW</th><th>MZFW</th><th>Max Taxi</th></tr>`;
