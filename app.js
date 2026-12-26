@@ -23,6 +23,7 @@ import { renderBrief, bindBrief } from './brief-view.js';
 import { buildMap } from './map.js';
 import { airName } from './airnames.js';
 import { acftInfo, renderAcft } from './acft.js';
+import { parseRegCheck, renderRegCheck } from './regcheck.js';
 import { renderMap, bindMap } from './map-view.js';
 import { interpret, CAT_KO, esc, sectKo } from './interp.js';
 import { decodeEN } from './decode.js';
@@ -30,7 +31,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.23.4';
+const APP_VERSION = '1.24.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -145,9 +146,10 @@ function analyzeAndRender() {
     try { state.ed = parseEdto(T, state.prep.ofp); } catch (e) { console.error(e); state.ed = null; }
     try { state.rf = parseRefile(T, state.prep.ofp); } catch (e) { console.error(e); state.rf = null; }
     try { state.sr = parseSr(T); } catch (e) { console.error(e); state.sr = null; }
-    { // 기체 차이: 등록부호는 DISPATCH RELEASE(mel.reg), 없으면 FPL 18항 REG/
-      const rm = /\bREG\/([A-Z]{2}-?\d{3,5})\b/.exec(T.join('\n'));
-      try { state.ac = acftInfo((state.mel && state.mel.reg) || (rm && rm[1].replace('-', '')), state.fu); } catch (e) { console.error(e); state.ac = null; }
+    try { state.rg = parseRegCheck(T, state.mel && state.mel.reg); } catch (e) { console.error(e); state.rg = null; }
+    { // 기체 차이: 등록부호는 OFP(머리표·DISPATCH RELEASE), 없으면 FPL 18항 REG/
+      const rg = state.rg, fr = rg && rg.fpl.find(x => x.reg);
+      try { state.ac = acftInfo((rg && rg.ofpReg) || (state.mel && state.mel.reg) || (fr && fr.reg), state.fu); } catch (e) { console.error(e); state.ac = null; }
     }
     try { state.bf = parseBrief(T, state.prep.ofp); } catch (e) { console.error(e); state.bf = null; }
     { const s = store.get('nf.brief', {}); state.bfF = s.k === tkoKey(state.prep.ofp) && s.v ? s.v : {}; } // 브리핑 입력값: 같은 OFP만 유지
@@ -247,8 +249,9 @@ function render() {
     <div class="flt">
       <span class="big">${esc(ofp.flight || '—')} ${esc(ofp.dep || '')} → ${esc(ofp.dest || '')}</span>
       ${(ofp.flightType || []).map(t => `<span class="ftype">${esc(t)}</span>`).join('')}
-      ${(state.mel && state.mel.reg) ? `<span class="reg" title="항공기 등록부호 (DISPATCH RELEASE)">${esc(state.mel.reg)}</span>` : ''}
+      ${((state.mel && state.mel.reg) || (state.rg && state.rg.ofpReg)) ? `<span class="reg" title="항공기 등록부호 (OFP)">${esc((state.mel && state.mel.reg) || state.rg.ofpReg)}</span>` : ''}
     </div>
+    ${state.rg ? renderRegCheck(state.rg) : ''}
     ${state.ac ? renderAcft(state.ac) : ''}
     <div class="apnames">${airLine('출발', ofp.dep)}${airLine('도착', ofp.dest)}${airLine('교체', ofp.altn)}</div>
     <div class="flt sub">
