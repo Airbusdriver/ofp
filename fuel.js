@@ -102,6 +102,9 @@ export function parseFuel(T, ofp = {}) {
   return r;
 }
 
+// ZFWCG 고정값(사용자 결정, v1.24.2): OFP에 CG가 없어 FMS 초기 셋업은 항상 30.0%로 입력
+export const ZFWCG_FIXED = 30.0;
+
 // FMS FUEL&LOAD 페이지 값 계산. ov = 로드시트/실제 입력(OFP 단위 ×100 정수) {zfw, block, cg, pax}
 export function fmsPage(fu, ofp = {}, ov = {}, ctx = {}) {
   const v = x => (x == null ? null : x);
@@ -128,7 +131,7 @@ export function fmsPage(fu, ofp = {}, ov = {}, ctx = {}) {
   const ETA = ctx.eta ?? ofp.eta ?? null;
   return {
     zfw, block, taxi, trip, tripAdj, tripMin, rsv, rsvPct: trip ? rsv / trip * 100 : null, altn, altnMin: fu.altn?.t, fin, finMin: fu.final?.t,
-    ci: fu.ci, pax: ov.pax ?? fu.pax?.total ?? null, cg: ov.cg ?? null,
+    ci: fu.ci, pax: ov.pax ?? fu.pax?.total ?? null, cg: ov.cg ?? ZFWCG_FIXED,
     tow, lw, gw: zfw != null && block != null ? zfw + block : null,
     extra, extraMin: extra === (fu.disc?.f ?? 0) + (fu.tank?.f ?? 0) ? extraMin : null,
     minDest: altn + fin, efobDest, efobAltn, efobCalc,
