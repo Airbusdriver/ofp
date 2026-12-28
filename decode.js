@@ -172,7 +172,8 @@ const KEEP = new Set(['FIR', 'ATC', 'ATS', 'AIP', 'AIRAC', 'RNAV', 'GNSS', 'GPS'
   'SID', 'STAR', 'MSA', 'MOCA', 'OCA', 'OCH', 'DA', 'DH', 'MDA', 'MDH', 'RNP', 'RVSM', 'VFR', 'IFR', 'TMA', 'CTR', 'CTA', 'UIR', 'ACC',
   'APP', 'TWR', 'SSR', 'PSR', 'GBAS', 'SBAS', 'LPV', 'LNAV', 'VNAV', 'RAIM', 'DCT', 'IAF', 'FAF', 'MAPT', 'ETA', 'ETD', 'EOBT', 'TCAS',
   'APU', 'GPU', 'PCA', 'FMS', 'SELCAL', 'SATCOM', 'VHF', 'HF', 'UHF', 'IAS', 'TAS', 'QNH', 'QFE', 'ATM', 'NOF', 'MCRC', 'ROKAF', 'NPP',
-  'HIRO', 'VDGS', 'CFMU', 'PJE', 'UAS', 'IAC', 'OCC', 'VIP', 'MON', 'TRA', 'MOA', 'FIC', 'AFIS', 'ARP', 'THR', 'TDZ', 'TORA', 'TODA', 'ASDA', 'LDA', 'PCN', 'CL']);
+  'HIRO', 'VDGS', 'CFMU', 'PJE', 'UAS', 'IAC', 'OCC', 'VIP', 'MON', 'TRA', 'MOA', 'FIC', 'AFIS', 'ARP', 'THR', 'TDZ', 'TORA', 'TODA', 'ASDA', 'LDA', 'PCN', 'CL',
+  'PER']); // PER: NOTAM 문장에서는 영어 'per'(예: PER CART)로 쓰여 'performance'로 풀지 않음
 // 특정 문맥에서만 푸는 약어
 const CONTEXT = {
   MIN: (prev) => /^\d+$/.test(prev || '') ? 'minutes' : null,
