@@ -44,21 +44,44 @@ export async function fetchGates(ms = 8000) {
   } finally { clearTimeout(tm); }
 }
 
-// 게이트 입력칸에 자동으로 넣을 값: 인천 출발편의 출발 게이트만 (도착편의 출발 공항 게이트는 이 자료에 없음)
-export const autoGate = g => g?.dir === 'D' && g.row?.g ? g.row.g : '';
+// 화면에 쓸 값 정하기 (사용자 규칙): 인천공항 자료가 우선. 직접 입력하면 입력한 값을 쓰되,
+// 입력한 뒤 자료에 새 값이 들어오거나 바뀌면 다시 자료를 쓴다(그때 입력값은 over로 알린다).
+// 입력칸: 인천 도착편의 도착 주기장 = gateArr, 그 밖(출발 게이트) = gate. 입력 당시 자료값은 <칸>Api에 적어 둔다
+export const gateField = g => g?.dir === 'A' ? 'gateArr' : 'gate';
+export const apiGate = g => !g?.row ? '' : g.dir === 'D' ? g.row.g || g.row.s || '' : g.row.s || g.row.g || '';
+export function pickGate(g, f = {}) {
+  const k = gateField(g), api = apiGate(g), man = String(f[k] || '').trim().toUpperCase();
+  const useMan = !!man && man !== api && (!api || api === (f[k + 'Api'] || ''));
+  return { dir: g?.dir || null, val: useMan ? man : api, man: useMan, over: man && !useMan && man !== api ? man : '', stand: useMan ? '' : g?.row?.s || '', gate: useMan ? man : g?.row?.g || '' };
+}
 
 const hm = t => t ? `${t.slice(8, 10)}:${t.slice(10, 12)}` : '';
-export function gateHtml(g, reg, st) {
-  if (!g) return '';
+const old3h = g => !!g?.gen && Date.now() - Date.parse(g.gen) > 3 * H;
+
+// 메인 정보줄: 어느 탭에서나 보인다. 누르면 BRIEF 탭 게이트 줄로 이동
+export function gateBarHtml(g, f) {
+  const p = pickGate(g, f);
+  if (!p.dir && !p.val) return ''; // 인천 구간이 아니고 입력도 없음
+  const b = v => `<b>${esc(v || '미정')}</b>`;
+  const body = p.man ? `${p.dir === 'A' ? '인천 SPOT' : 'GATE'} ${b(p.val)} <span class="chip">입력</span>`
+    : p.dir === 'A' ? `인천 SPOT ${b(p.stand)}${p.gate && p.gate !== p.stand ? ` · GATE ${b(p.gate)}` : ''}`
+    : `GATE ${b(p.gate)} · SPOT ${b(p.stand)}`;
+  return `<button type="button" class="gbar" title="BRIEF 탭에서 위치 보기">${body}${!p.man && p.val && old3h(g) ? ' <span class="chip">3시간 지난 자료</span>' : ''}</button>`;
+}
+
+export function gateHtml(g, f, reg, st) {
+  const p = pickGate(g, f);
+  if (!g) return p.man ? `<div class="note">직접 입력한 출발 게이트 ${esc(p.val)}</div>` : '';
   const x = g.row, v = s => s ? `<b class="bf-o">${esc(s)}</b>` : '<span class="bf-blank">[ 미정 ]</span>';
   let h = `<b>인천 ${g.dir === 'D' ? '출발' : '도착'}</b> `;
   if (x) {
     h += `${esc(TERM[x.tm] || x.tm || '')} · 게이트 ${v(x.g)} · 주기장 ${v(x.s)} · ${g.dir === 'D' ? '출발' : '도착'} 예정 ${hm(x.t)}${x.e && x.e !== x.t ? ` → 변경 ${hm(x.e)}` : ''} LT`;
     if (x.r) h += ` · 기번 ${esc(x.r)}${reg && reg !== x.r ? ` <b class="bf-over">OFP는 ${esc(reg)} — 다름, 확인</b>` : ''}`;
   } else h += `<span class="bf-blank">[ ${g.gen ? '자료에 이 편이 없음' : '받은 자료 없음'} ]</span>`;
+  if (p.man) h += `<div><b class="bf-v">직접 입력한 ${esc(p.val)}</b> 위치를 표시합니다${apiGate(g) ? ` (자료는 ${esc(apiGate(g))}). 입력을 지우면 자료 값으로 돌아갑니다` : ''}</div>`;
+  if (p.over) h += `<div><b class="bf-over">자료에 새 값이 들어와 ${esc(p.val)} 위치를 표시합니다 (입력값 ${esc(p.over)})</b></div>`;
   const gen = g.gen ? `${+g.gen.slice(5, 7)}/${+g.gen.slice(8, 10)} ${g.gen.slice(11, 16)} KST 자료` : '';
-  const old = g.gen && Date.now() - Date.parse(g.gen) > 3 * H;
-  h += `<div class="note">${gen}${old ? ' <b class="bf-over">3시간 넘게 지난 자료</b>' : ''}${gen ? ' · ' : ''}${st === 'load' ? '받는 중…' : st === 'fail' ? '새로 받지 못함 · ' : ''}${st === 'load' ? '' : '<button type="button" id="gateRef" class="mini noprint">새로 받기</button>'} <span>출처 인천국제공항공사</span></div>`;
-  if (x && (x.s || x.g) && x.tm === 'P03') h += gateMapHtml(x.s, x.g);
+  h += `<div class="note">${gen}${old3h(g) ? ' <b class="bf-over">3시간 넘게 지난 자료</b>' : ''}${gen ? ' · ' : ''}${st === 'load' ? '받는 중…' : st === 'fail' ? '새로 받지 못함 · ' : ''}${st === 'load' ? '' : '<button type="button" id="gateRef" class="mini noprint">새로 받기</button>'} <span>출처 인천국제공항공사</span></div>`;
+  if (p.val && (p.man || !x || x.tm === 'P03')) h += gateMapHtml(p.stand, p.gate, p.man);
   return h;
 }
