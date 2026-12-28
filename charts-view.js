@@ -10,7 +10,13 @@ const cache = new WeakMap();
 export function chartOver(ch) { if (!ch || !ch.track || !ch.track.s.length) return null; let o = cache.get(ch); if (!o) { o = overlap(ch); cache.set(ch, o); } return o; }
 
 export function renderCharts(ch, S, eto) {
-  if (!ch) return `<div class="panel note">이 OFP에서 난류 지도(ASC)·수직 단면도(CROSS) 쪽을 찾지 못했습니다. 아래는 navlog SR만 표시합니다.</div>`;
+  if (!ch || ch.none) {
+    const why = ch ? ch.none : 'page';
+    const m = why === 'old' ? '저장된 OFP에는 차트 그림이 없습니다. <b>PDF를 다시 열면</b> 난류 지도와 수직 단면도를 읽습니다.'
+      : why === 'error' ? `차트 쪽은 찾았지만 이 기기에서 그림을 읽지 못했습니다. <span class="mono">${esc(ch.msg || '')}</span>`
+      : `이 PDF에서 난류 지도(ASC)·수직 단면도(CROSS) 쪽을 찾지 못했습니다. 차트 쪽이 빠진 PDF인지 확인하세요.`;
+    return `<div class="warn">${m}<br>아래는 navlog SR만 표시합니다. 중첩 구간은 계산하지 않았습니다.</div>${why === 'page' ? '' : '<p><button type="button" class="primary" data-openpdf>PDF 열기</button></p>'}`;
+  }
   if (ch.loading) return `<div class="panel note">차트 판독 결과를 불러오는 중…</div>`;
   const o = chartOver(ch); if (!o) return `<div class="warn">navlog 좌표를 읽지 못해 차트를 항로에 맞출 수 없습니다.</div>${figs(ch, null)}`;
   const { track } = ch, s = track.s, T = track.total;

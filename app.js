@@ -21,7 +21,7 @@ import { parseRefile } from './refile.js';
 import { renderRefile } from './refile-view.js';
 import { parseSr } from './sr.js';
 import { renderSr } from './sr-view.js';
-import { chartKind, analyzeCharts } from './charts.js';
+import { chartKind, maybeChart, analyzeCharts } from './charts.js';
 import { grabChart, saveCharts, loadCharts } from './charts-load.js';
 import { chartOver } from './charts-view.js';
 import { parseBrief, CHECKLIST } from './brief.js';
@@ -41,7 +41,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.33.0';
+const APP_VERSION = '1.33.1';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -91,6 +91,7 @@ $('#selTheme').onchange = e => { theme = e.target.value; store.set('nf.theme', t
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (theme === 'auto') applyTheme('auto'); });
 
 /* ---------- 파일 열기 ---------- */
+document.addEventListener('click', e => { if (e.target.closest?.('[data-openpdf]')) $('#file').click(); });
 $('#btnOpen').onclick = () => $('#file').click();
 $('#file').onchange = async e => {
   const files = [...e.target.files]; e.target.value = '';
@@ -103,7 +104,7 @@ drop.addEventListener('dragover', e => { e.preventDefault(); });
 drop.addEventListener('drop', e => { e.preventDefault(); const f = [...e.dataTransfer.files].filter(x => /pdf$/i.test(x.name)); if (f.length) loadFiles(f); });
 
 const last = store.get('nf.last', null);
-if (last && last.lines) { const b = $('#btnLast'); b.hidden = false; b.textContent = `마지막 OFP 다시 열기 (${last.name})`; b.onclick = () => { state.lines = last.lines; state.chImgs = null; state.ch = { loading: true }; state.prep = null; state.tko = null; state.name = last.name; const L = state.lines; analyzeAndRender(); loadCharts(last.at).then(c => { if (state.lines === L) { state.ch = c; render(); } }); }; }
+if (last && last.lines) { const b = $('#btnLast'); b.hidden = false; b.textContent = `마지막 OFP 다시 열기 (${last.name})`; b.onclick = () => { state.lines = last.lines; state.chImgs = null; state.ch = { loading: true }; state.prep = null; state.tko = null; state.name = last.name; const L = state.lines; analyzeAndRender(); loadCharts(last.at).then(c => { if (state.lines === L) { state.ch = c || { none: 'old' }; render(); } }); }; }
 
 async function loadFiles(files) {
   const st = $('#status'), pg = $('#prog'), bar = pg.querySelector('i');
@@ -115,8 +116,8 @@ async function loadFiles(files) {
       st.textContent = `${files[k].name} 읽는 중…`;
       const buf = new Uint8Array(await files[k].arrayBuffer());
       const lines = await extractLines(pdfjs, buf, (p, n) => { bar.style.width = `${Math.round(((k + p / n) / files.length) * 100)}%`; st.textContent = `${files[k].name} — ${p}/${n} 페이지`; }, async (doc, p, lines) => {
-        const kind = chartKind(lines); if (!kind) return; // 난류 지도·수직 단면도 쪽만 그림으로 읽는다
-        try { const c = await grabChart(pdfjs, await doc.getPage(p), kind, p); if (c) imgs.push(c); } catch (e) { console.error('차트 읽기 실패', p, e); }
+        const kind = chartKind(lines); if (!kind && !maybeChart(lines)) return; // 난류 지도·수직 단면도 쪽만 그림으로 읽는다
+        try { const c = await grabChart(pdfjs, await doc.getPage(p), kind, p); if (c) imgs.push(c); } catch (e) { console.error('차트 읽기 실패', p, e); if (kind) imgs.err = `${p}쪽: ${e && e.message || e}`; }
       });
       all = all.concat(lines.map(l => ({ t: l.t, p: l.p, f: k })));
     }
@@ -177,9 +178,9 @@ function analyzeAndRender() {
   if (state.chImgs) { // 차트 판독은 새 PDF를 열 때 한 번 (항로 좌표가 필요해 evaluate 뒤에)
     const im = state.chImgs, p0 = state.R.ctx.pts && state.R.ctx.pts[0]; state.chImgs = null;
     try {
-      state.ch = im.length && state.sr ? analyzeCharts(im, state.sr.legs, p0 && p0.name === state.prep.ofp.dep ? p0 : null) : null;
-      if (state.ch) for (const f of [...state.ch.asc, ...state.ch.cross]) { const g = im.find(x => x.p === f.p); f.jpg = g.jpg; f.vw = g.vw; f.vh = g.vh; }
-    } catch (e) { console.error(e); state.ch = null; }
+      state.ch = im.length && state.sr ? analyzeCharts(im, state.sr.legs, p0 && p0.name === state.prep.ofp.dep ? p0 : null) : { none: im.err ? 'error' : 'page', msg: im.err };
+      if (state.ch.asc) for (const f of [...state.ch.asc, ...state.ch.cross]) { const g = im.find(x => x.p === f.p); f.jpg = g.jpg; f.vw = g.vw; f.vh = g.vh; }
+    } catch (e) { console.error(e); state.ch = { none: 'error', msg: String(e && e.message || e) }; }
   }
   state.ms = Math.round(performance.now() - t0);
   drop.hidden = true; $('#result').hidden = false;

@@ -18,6 +18,20 @@ export function chartKind(lines) {
   return m ? m[1] : null;
 }
 
+// 쪽 글자가 지워진 PDF(다시 저장·인쇄한 파일 등): 글자가 거의 없는 쪽만 그림을 보고 가린다
+export function maybeChart(lines) {
+  const s = lines.filter(t => !/^Page\s*-?\s*\d+/i.test(t)).join('').replace(/\s+/g, '').toLowerCase();
+  return s.length <= 12 && !/^(wintem|sigwx)\d*$/.test(s);
+}
+export function guessKind(img) {
+  const { width: W, height: H } = img; if (H < 1100) return null;
+  const cls = classify(img); let dark = 0, mag = 0;
+  for (let y = 4; y < 66; y += 3) for (let x = 4; x < 1000; x += 5) if (cls[y * W + x] === C.DARK) dark++;
+  if (dark > 21 * 200 * 0.6) return 'asc'; // 왼쪽 위 검은 제목 띠
+  for (let x = BX.x0; x < BX.x1; x += 4) for (let y = BX.y530; y < BX.y0; y++) if (cls[y * W + x] === C.MAG) { mag++; break; }
+  return mag > 250 ? 'cross' : null; // 자홍색 비행 고도선
+}
+
 /* ---------- 항로: navlog 구간(좌표 포함) → 대권 누적거리 + 2NM 간격 표본 ---------- */
 const unwrap = (lon, ref) => lon + 360 * Math.round((ref - lon) / 360);
 export function buildTrack(legs, dep) {
