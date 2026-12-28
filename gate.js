@@ -2,7 +2,7 @@
 // 데이터: ../flight_No/data/gates.json (같은 주소의 정적 파일. GitHub Actions가 인천국제공항공사 공공데이터를 1시간마다 저장)
 // 파일을 내려받기만 한다. 편명 등 OFP 값은 요청에 넣지 않고, 편 찾기는 기기 안에서 한다.
 import { esc } from './interp.js';
-import { gateMapHtml } from './gatemap.js';
+import { gateMapHtml, baseStand } from './gatemap.js';
 
 export const GATE_URL = '../flight_No/data/gates.json';
 const H = 3600000, NEAR = 10 * H; // 같은 편명이라도 OFP 시각과 10시간 넘게 차이 나면 다른 날 편으로 본다
@@ -58,15 +58,26 @@ export function pickGate(g, f = {}) {
 const hm = t => t ? `${t.slice(8, 10)}:${t.slice(10, 12)}` : '';
 const old3h = g => !!g?.gen && Date.now() - Date.parse(g.gen) > 3 * H;
 
-// 메인 정보줄: 어느 탭에서나 보인다. 누르면 BRIEF 탭 게이트 줄로 이동
-export function gateBarHtml(g, f) {
+// 메인 정보줄: 어느 탭에서나 입력하고 불러올 수 있다. 입력칸은 그대로 두고 #gateBarInfo만 다시 그린다(입력 중 포커스 유지)
+export function gateBarHtml(g, f, st, msg) {
   const p = pickGate(g, f);
-  if (!p.dir && !p.val) return ''; // 인천 구간이 아니고 입력도 없음
-  const b = v => `<b>${esc(v || '미정')}</b>`;
-  const body = p.man ? `${p.dir === 'A' ? '인천 SPOT' : 'GATE'} ${b(p.val)} <span class="chip">입력</span>`
-    : p.dir === 'A' ? `인천 SPOT ${b(p.stand)}${p.gate && p.gate !== p.stand ? ` · GATE ${b(p.gate)}` : ''}`
-    : `GATE ${b(p.gate)} · SPOT ${b(p.stand)}`;
-  return `<button type="button" class="gbar" title="BRIEF 탭에서 위치 보기">${body}${!p.man && p.val && old3h(g) ? ' <span class="chip">3시간 지난 자료</span>' : ''}</button>`;
+  return `${p.dir === 'A' ? '인천 SPOT' : 'GATE'} <input id="gateIn" class="tko gin${p.man ? ' set' : ''}" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" enterkeyhint="done" placeholder="${p.dir ? '미정' : '입력'}" value="${esc(p.val)}" aria-label="${p.dir === 'A' ? '인천 도착 주기장' : '출발 게이트'}"> <span id="gateBarInfo">${gateBarInfo(g, f, st, msg)}</span>`;
+}
+export function gateBarInfo(g, f, st, msg) {
+  const p = pickGate(g, f), b = v => `<b>${esc(v || '미정')}</b>`;
+  let h = p.man ? '<span class="chip">입력</span>'
+    : p.dir === 'D' ? `· SPOT ${b(p.stand)}` : p.dir === 'A' && p.gate && p.gate !== p.stand ? `· GATE ${b(p.gate)}` : '';
+  if (!p.man && p.val && old3h(g)) h += ' <span class="chip">3시간 지난 자료</span>';
+  if (baseStand(p.stand || p.gate)) h += ' <button type="button" class="mini noprint" id="gateMap">위치</button>';
+  if (p.dir) h += ` <button type="button" class="mini noprint" id="gateAuto"${st === 'load' ? ' disabled' : ''}>${st === 'load' ? '받는 중…' : '불러오기'}</button>`;
+  if (msg && st !== 'load') h += ` <span class="note">${esc(msg)}</span>`;
+  return h;
+}
+// '불러오기' 결과 안내. ok = 새로 받았는지
+export function autoMsg(g, f, ok) {
+  const api = apiGate(g), t = g?.gen ? g.gen.slice(11, 16) : '', keep = f[gateField(g)] ? ' · 입력값 유지' : '';
+  if (api) return ok ? `${t} 자료` : `새로 받지 못함 · 저장된 ${t} 자료`;
+  return (ok ? g?.row ? '아직 배정 전' : '자료에 이 편이 없음' : '받지 못함(온라인 확인)') + keep;
 }
 
 export function gateHtml(g, f, reg, st) {
