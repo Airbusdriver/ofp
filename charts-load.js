@@ -1,5 +1,5 @@
 // charts-load.js — PDF의 차트 쪽을 캔버스로 그려 판독용 픽셀과 화면용 그림을 만들고, 결과를 이 기기(IndexedDB)에만 저장한다
-import { CHART_W } from './charts.js';
+import { CHART_W, guessKind } from './charts.js';
 
 // 쪽 안에서 가장 큰 그림(차트)의 위치 [x, y, w, h] (PDF 좌표, 왼쪽 아래 기준)
 async function imageBox(pdfjs, page) {
@@ -17,8 +17,9 @@ async function imageBox(pdfjs, page) {
 }
 
 export async function grabChart(pdfjs, page, kind, p) {
-  const v0 = page.getViewport({ scale: 1 }), box = await imageBox(pdfjs, page);
-  if (!box || box[2] < v0.width * 0.4) return null;
+  const v0 = page.getViewport({ scale: 1 }), full = [0, 0, v0.width, v0.height];
+  let box = null; try { box = await imageBox(pdfjs, page); } catch (e) { console.warn('그림 위치를 찾지 못해 쪽 전체를 읽습니다', e); }
+  if (!box || box[2] < v0.width * 0.4) { if (!kind) return null; box = full; } // 차트 그림은 쪽 너비를 꽉 채운다
   const scale = CHART_W / box[2], h = Math.round(box[3] * scale), v1 = page.getViewport({ scale });
   const [x, y] = v1.convertToViewportPoint(box[0], box[1] + box[3]);
   const cv = document.createElement('canvas'); cv.width = CHART_W; cv.height = h;
@@ -26,6 +27,7 @@ export async function grabChart(pdfjs, page, kind, p) {
   cx.fillStyle = '#fff'; cx.fillRect(0, 0, CHART_W, h);
   await page.render({ canvasContext: cx, viewport: page.getViewport({ scale, offsetX: -x, offsetY: -y }), annotationMode: 0 }).promise;
   const img = cx.getImageData(0, 0, CHART_W, h);
+  if (!kind) { kind = guessKind(img); if (!kind) { cv.width = cv.height = 0; return null; } }
   // 화면용: 차트 부분만 1300px 폭으로 (로고 여백 제외)
   const ch = Math.min(h, kind === 'asc' ? 1080 : 1230), out = document.createElement('canvas'), k = 1300 / CHART_W;
   out.width = 1300; out.height = Math.round(ch * k);
