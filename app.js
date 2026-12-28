@@ -26,6 +26,7 @@ import { renderBrief, bindBrief } from './brief-view.js';
 import { buildMap } from './map.js';
 import { airName } from './airnames.js';
 import { acftInfo, renderAcft } from './acft.js';
+import { findGate, fetchGates, gateHtml, autoGate } from './gate.js';
 import { parseRegCheck, renderRegCheck } from './regcheck.js';
 import { renderMap, bindMap } from './map-view.js';
 import { airportList, surfaceOf, AP_SECTS } from './airmap.js';
@@ -36,7 +37,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.27.0';
+const APP_VERSION = '1.28.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -158,6 +159,7 @@ function analyzeAndRender() {
     }
     try { state.bf = parseBrief(T, state.prep.ofp); } catch (e) { console.error(e); state.bf = null; }
     { const s = store.get('nf.brief', {}); state.bfF = s.k === tkoKey(state.prep.ofp) && s.v ? s.v : {}; } // 브리핑 입력값: 같은 OFP만 유지
+    loadGate(state.prep.ofp);
     state.rfFob = '';
     state.am = null; state.map = null; state.mapR = null; state.mapM = null; // 새 OFP: 지도 보기 초기화
   }
@@ -304,7 +306,7 @@ function render() {
     <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg" id="grpAll" title="그룹 머리(FIR·공항)를 모두 접거나 펼칩니다"><button type="button" data-a="close"${state.q.trim() ? ' disabled' : ''}>모두 접기</button><button type="button" data-a="open"${state.q.trim() ? ' disabled' : ''}>모두 펼치기</button></div>`}
   </div>`;
-  h += isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
+  h += isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr, gate: state.gate, gateSt: state.gateSt, gateReg: ofpReg() }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
   syncStickyTop(); updFirBar();
@@ -350,9 +352,35 @@ function briefHooks(ofp) {
     saveF: () => { store.set('nf.brief', { k: tkoKey(ofp), v: state.bfF }); const n = document.querySelector('#tabs button[data-t="brief"] .n'); if (n) n.textContent = `${Object.values(state.bfF.ck || {}).filter(Boolean).length}/${CHECKLIST.length}`; },
     saveG: () => store.set('nf.briefG', briefG()),
     rerender: keepY,
+    gate: () => loadGate(ofp),
     setMode: m => { store.set('nf.briefMode', m); keepY(); },
     clearF: () => { if (!confirm('이 비행에 입력한 값(이름·게이트·Alert Level·체크 등)을 지울까요? 회사 표준 문구는 남습니다.')) return; state.bfF = {}; store.set('nf.brief', { k: tkoKey(ofp), v: {} }); keepY(); },
   };
+}
+
+// 인천 게이트·주기장: 저장해 둔 값을 먼저 보이고, 온라인이면 새로 받는다. 받지 못해도 다른 기능에는 영향 없음
+function loadGate(ofp) {
+  const k = tkoKey(ofp), blank = findGate(null, ofp);
+  state.gate = null; state.gateSt = '';
+  if (!blank) return; // 인천 출발·도착편이 아님
+  const s = store.get('nf.gate', {});
+  state.gate = s.k === k && s.v ? s.v : blank;
+  state.gateSt = 'load'; paintGate();
+  const cur = () => state.prep && state.prep.ofp === ofp; // 받는 사이 다른 OFP를 열었으면 버림
+  fetchGates().then(d => {
+    if (!cur()) return;
+    const g = findGate(d, ofp);
+    if (g.row || !state.gate.row) { state.gate = g; store.set('nf.gate', { k, v: g }); } // 자료에서 빠진 지난 편은 마지막 값을 유지
+    state.gateSt = '';
+  }).catch(() => { if (cur()) state.gateSt = 'fail'; }).finally(() => { if (cur()) paintGate(); });
+}
+const ofpReg = () => state.rg?.ofpReg || state.mel?.reg || null;
+function paintGate() { // 입력 중인 칸이 사라지지 않게 게이트 부분만 바꾼다
+  const box = document.querySelector('#gateInfo'); if (!box) return;
+  if (store.get('nf.briefMode', 'edit') === 'read') { const y = scrollY; render(); scrollTo(0, y); return; }
+  box.innerHTML = gateHtml(state.gate, ofpReg(), state.gateSt);
+  const a = autoGate(state.gate);
+  if (!state.bfF?.gate) for (const i of document.querySelectorAll('#brief input[data-k="f.gate"]')) if (i !== document.activeElement) { i.value = a; i.classList.toggle('bf-o', !!a); }
 }
 
 /* ---------- BP(Best Practice) 탭 연결 ---------- */

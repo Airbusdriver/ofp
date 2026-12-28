@@ -6,6 +6,7 @@ import { fmtZ } from './core.js';
 import { classifyTaf } from './wx.js';
 import { SR_LIMIT } from './sr.js';
 import { ALERT_LEVELS, CHECKLIST, cruiseInfo } from './brief.js';
+import { autoGate, gateHtml } from './gate.js';
 
 const MIN = 60000;
 const HM = m => m == null ? '—' : `${Math.floor(m / 60)}:${String(Math.round(m) % 60).padStart(2, '0')}`;
@@ -20,7 +21,7 @@ export function parseOff(s) { const m = /^\s*([+-−]?)(\d{1,2})(?::?(\d{2}))?\s
 const INTENS = ['', 'LGT', 'LGT-MOD', 'MOD', 'MOD-SEV'];
 
 export function renderBrief(D, f, g, mode) {
-  const { B, ofp, ctx, fu, mel, wx, sr } = D;
+  const { B, ofp, ctx, fu, mel, wx, sr, gate, gateSt, gateReg } = D;
   const read = mode === 'read';
   // ---- 입력칸 / 값 표시 ----
   const fld = (k, ph, w = 8, src = f, pre = 'f') => {
@@ -28,6 +29,10 @@ export function renderBrief(D, f, g, mode) {
     if (read) return v ? `<b class="bf-v">${esc(v)}</b>` : `<span class="bf-blank">[ ${esc(ph)} ]</span>`;
     return `<input class="bf-in" data-k="${pre}.${k}" value="${esc(v)}" placeholder="${esc(ph)}" style="width:${w + 2}ch" autocomplete="off">`;
   };
+  // 게이트 칸: 직접 입력한 값 우선, 없으면 인천 자료의 출발 게이트
+  const ag = f.gate ? '' : autoGate(gate);
+  const gateFld = () => !ag ? fld('gate', '게이트', 6) : read ? `<b class="bf-o">${esc(ag)}</b>`
+    : `<input class="bf-in bf-o" data-k="f.gate" data-auto="1" value="${esc(ag)}" placeholder="게이트" style="width:8ch" autocomplete="off">`;
   const sel = (k, opts, ph) => {
     const v = f[k] ?? '';
     if (read) return v ? `<b class="bf-v">${esc(v)}</b>` : `<span class="bf-blank">[ ${esc(ph)} ]</span>`;
@@ -48,7 +53,7 @@ export function renderBrief(D, f, g, mode) {
 
   let h = `<div class="bf-top noprint">
     <div class="seg" id="bfMode"><button data-m="edit" class="${read ? '' : 'on'}">입력</button><button data-m="read" class="${read ? 'on' : ''}">읽기</button></div>
-    <span class="note">파란 굵은 글씨 = OFP에서 읽은 값 · [ ] = 직접 채울 값</span>
+    <span class="note">파란 굵은 글씨 = OFP에서 읽은 값(인천 게이트는 인천공항 자료) · [ ] = 직접 채울 값</span>
     <span class="grow"></span><button id="bfClear" class="mini">이 비행 입력 지우기</button>
   </div>`;
 
@@ -60,14 +65,14 @@ export function renderBrief(D, f, g, mode) {
     <tr><th>기재</th><td>${ofpV(esc(B.acType || ''))} / ${ofpV(esc(reg || ''))}</td></tr>
     <tr><th>STD</th><td>${ofpV(Z(etd) + 'Z')}${depLT ? ` = <b class="bf-o">${depLT} LT</b>` : ''} ${read ? '' : ` <span class="note">출발지 시차</span> ${fld('depOff', /^RK/.test(ofp.dep || '') ? '+9' : '예: +9, -5', 6)}`}${depOff != null ? ` <span class="note">${offTxt(depOff)}</span>` : read ? ' <span class="bf-blank">[ 출발지 시차 ]</span>' : ''}</td></tr>
     <tr><th>비행시간 / STA</th><td>${ofpV(HM(ft))} / ${ofpV(Z(eta) + 'Z')}${arrLT ? ` = <b class="bf-o">${arrLT} LT</b> <span class="note">${offTxt(destOff)}${B.destOff != null && !(f.destOff) ? ' (OFP HRS UTC)' : ''}</span>` : ` <span class="note">도착지 시차</span> ${fld('destOff', '예: +9', 6)}`}${arrLT ? `, ${dateKo(eta, destOff)} 도착` : ''}</td></tr>
-    <tr><th>Gate (Spot)</th><td>${fld('gate', '게이트', 6)}</td></tr>
+    <tr><th>Gate (Spot)</th><td>${gateFld()}<div id="gateInfo">${gateHtml(gate, gateReg, gateSt)}</div></td></tr>
     <tr><th>PAX <span class="note">예약/좌석</span></th><td>${pax ? pax.cls.map(c => `${esc(clsKo[c.c] || c.c)} <b class="bf-o${c.n > c.cap ? ' bf-over' : ''}">${c.n}/${c.cap}</b>`).join(' · ') + ` · 합계 <b class="bf-o">${pax.total}/${pax.cls.reduce((a, c) => a + c.cap, 0)}</b>` : ofpV(null)}</td></tr>
   </tbody></table></div>`;
 
   const over = pax ? pax.cls.filter(c => c.n > c.cap) : [];
   h += `<blockquote class="bf-q">
     <p>안녕하십니까, 오늘 ${ofpV(esc(ofp.flight || ''))}편 기장 ${fld('cap', '이름', 6, g, 'g')}입니다. 함께 비행할 운항승무원은 ${fld('crew', '이름·직책', 16)}입니다.</p>
-    <p>오늘 기재는 ${ofpV(esc(B.acType || ''))} ${ofpV(esc(reg || ''))}, ${esc(ofp.dep || '')} 출발 ${depLT ? `<b class="bf-o">${depLT}</b>(${Z(etd)}Z)` : `<b class="bf-o">${Z(etd)}Z</b>`}, 비행시간은 <b class="bf-o">${ft != null ? `${Math.floor(ft / 60)}시간 ${ft % 60}분` : '—'}</b>, ${esc(ofp.dest || '')} 도착은 ${arrLT ? `현지 시각 <b class="bf-o">${arrLT}</b>` : `<b class="bf-o">${Z(eta)}Z</b>`}입니다. 게이트는 ${fld('gate', '게이트', 6)}번입니다.</p>
+    <p>오늘 기재는 ${ofpV(esc(B.acType || ''))} ${ofpV(esc(reg || ''))}, ${esc(ofp.dep || '')} 출발 ${depLT ? `<b class="bf-o">${depLT}</b>(${Z(etd)}Z)` : `<b class="bf-o">${Z(etd)}Z</b>`}, 비행시간은 <b class="bf-o">${ft != null ? `${Math.floor(ft / 60)}시간 ${ft % 60}분` : '—'}</b>, ${esc(ofp.dest || '')} 도착은 ${arrLT ? `현지 시각 <b class="bf-o">${arrLT}</b>` : `<b class="bf-o">${Z(eta)}Z</b>`}입니다. 게이트는 ${gateFld()}번입니다.</p>
     <p>${pax ? `승객은 ${pax.cls.map(c => `${esc(clsKo[c.c] || c.c)} <b class="bf-o">${c.n}</b>명`).join(', ')}으로 총 <b class="bf-o">${pax.total}</b>명입니다.` : '승객 수 <span class="bf-blank">[ OFP에 없음 ]</span>'}
       ${over.map(c => ` <b class="bf-over">${esc(clsKo[c.c] || c.c)}는 예약 ${c.n}명으로 좌석 ${c.cap}석보다 많습니다.</b>`).join('')}${over.length ? ' 업그레이드·재배정 상황은 사무장님과 따로 확인하겠습니다.' : ''}
       ${f.spax || !read ? `특이 승객: ${fld('spax', 'WCHR / UM / 유아 / VIP 등', 22)}` : ''}</p>
@@ -176,6 +181,7 @@ export function bindBrief(root, f, g, hooks) {
     if (t.tagName === 'SELECT') { put(t.dataset.k, t.value); hooks.rerender(); return; }
     if (/^f\.(depOff|destOff)$/.test(t.dataset.k)) hooks.rerender(); // 시차를 바꾸면 현지시각 다시 계산
   });
+  root.addEventListener('click', e => { if (e.target.id === 'gateRef') hooks.gate(); });
   const m = root.querySelector('#bfMode');
   if (m) m.onclick = e => { const b = e.target.closest('button[data-m]'); if (b) hooks.setMode(b.dataset.m); };
   const c = root.querySelector('#bfClear');
