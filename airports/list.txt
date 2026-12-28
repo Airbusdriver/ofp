@@ -1,0 +1,19 @@
+# 공항 지도를 받을 공항 (ICAO, 한 줄에 하나). 이 파일을 고쳐 올리면 GitHub Actions가 아직 없는 공항만 받는다.
+# 대한항공 A350-900 운항 공항 — aerolopa.com(OAG 스케줄, 2026-12-26 ~ 2027-01-24)
+RKSI # ICN 인천
+RJAA # NRT 나리타
+RJTT # HND 하네다
+RJBB # KIX 간사이
+RJGG # NGO 나고야
+RJFF # FUK 후쿠오카
+ZSPD # PVG 상하이 푸둥
+RCTP # TPE 타이베이
+VHHH # HKG 홍콩
+VTBS # BKK 방콕
+WIII # CGK 자카르타
+NZAA # AKL 오클랜드
+LEBL # BCN 바르셀로나
+LEMD # MAD 마드리드
+LIRF # FCO 로마
+LIMC # MXP 밀라노
+CYYZ # YYZ 토론토

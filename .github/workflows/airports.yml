@@ -1,0 +1,26 @@
+name: 공항 지도 받기
+on:
+  push:
+    branches: [airport-map]
+    paths: [airports/list.txt]
+permissions:
+  contents: write
+concurrency: airports
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/fetch-airports.mjs
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add airports
+          git diff --cached --quiet && exit 0
+          git commit -m "공항 지도 데이터 받기 (자동)"
+          git pull --rebase
+          git push

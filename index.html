@@ -347,6 +347,24 @@ html.dark .rf-v.bad,html.night .rf-v.bad{background:#3a1512;color:#ff8a7a}
 .wx-mk{flex:0 0 96px}.wx-chip{background:var(--rev-bg);color:var(--rev);border-color:var(--rev);font-weight:700}
 .wx-l.wx-at{background:var(--rev-bg);border-left-color:var(--rev)}.wx-l.wx-near{border-left-color:var(--rev)}.wx-l.wx-past,.wx-l.wx-future{opacity:.55}
 @media(max-width:640px){.wx-mk{flex-basis:70px}}
+/* 공항 지도 탭 (v1.26.0, airmap.js · airmap-view.js) — 폐쇄=빨강, 제한=노랑, 점선=일부 구간 */
+.am-bg{fill:var(--mp-land)}.am-apron{fill:var(--muted);fill-opacity:.16;stroke:none}.am-bld{fill:var(--muted);fill-opacity:.42}
+.am-twy{fill:none;stroke:var(--muted);stroke-opacity:.5;stroke-width:var(--tw);stroke-linejoin:round}
+.am-rwy{fill:none;stroke:var(--ink);stroke-opacity:.72;stroke-width:var(--rw)}
+.am-ln{fill:none;stroke-linejoin:round;stroke-width:max(var(--tw),calc(var(--ik)*4.5px))}.am-ln.rwy{stroke-width:max(var(--rw),calc(var(--ik)*7px))}
+.am-ln.closed{stroke:var(--mp-rel)}.am-ln.limited{stroke:var(--mp-rev)}
+.am-ln.pt{stroke-dasharray:calc(var(--ik)*9px) calc(var(--ik)*6px)}.am-ln.off,.am-st.off{stroke:var(--mp-exc)!important;fill:none!important;stroke-opacity:.75}
+.am-st{stroke:var(--panel);stroke-width:calc(var(--ik)*1.5px)}.am-st.closed{fill:var(--mp-rel)}.am-st.limited{fill:var(--mp-rev)}
+g.sel>.am-ln{filter:brightness(1.25);stroke-width:calc(var(--ik)*10px)}g.sel>.am-st{stroke:var(--ink);stroke-width:calc(var(--ik)*3px)}
+.am-lb{font:600 12px var(--mono);text-anchor:middle;fill:var(--ink);paint-order:stroke;stroke:var(--mp-land);stroke-width:3px;stroke-linejoin:round}
+.am-lb.rw{font-weight:800;font-size:13px}.am-lb.hot{fill:var(--mp-rel);font-weight:800}.am-lb.sd{font-size:10px;fill:var(--muted)}
+.am-l1{background:var(--mp-rel)}.am-l2{background:var(--mp-rev)}.am-l3{height:0!important;border-top:3px dashed var(--mp-rel);border-radius:0!important;vertical-align:3px!important}.am-l4{background:var(--mp-exc)}
+.am-h{margin:16px 0 6px;font-size:14px}.am-row{display:flex;gap:10px;align-items:center;width:100%;min-height:46px;margin:0 0 6px;padding:8px 12px;text-align:left;font-size:14px;border-radius:10px}
+.am-row>b{font-family:var(--mono);white-space:nowrap}.am-row.on{border-color:var(--ink)}.am-tx{flex:1;line-height:1.7;overflow-wrap:anywhere}
+.am-tag{font-weight:700;border-bottom:3px solid var(--mp-rel);white-space:nowrap}.am-tag.limited{border-color:var(--mp-rev)}.am-tag.pt{border-bottom-style:dashed}
+.am-lb.hot.limited{fill:var(--mp-rev)}
+html.night .am-rwy{stroke:#5b3a34;stroke-opacity:1}html.night .am-twy{stroke:#4a2f2a;stroke-opacity:1}html.night .am-ln.closed{stroke:#ff5a45}html.night .am-ln.limited{stroke:#ffb27a}html.night .am-lb.hot.limited{fill:#ffb27a}
+.am-weak summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:14px;color:var(--muted)}
 /* 지도 탭 (v1.19.0, map.js · map-view.js) — 관련=빨강으로 그려 한눈에 구분 (목록 칩의 초록과 다름) */
 :root{--mp-rel:#c62828;--mp-rev:var(--rev);--mp-exc:var(--exc);--mp-sea:#dbe7f2;--mp-land:#f6f4ee;--mp-route:var(--acc)}
 @media (prefers-color-scheme: dark){html:not(.light):not(.dark):not(.night){--mp-rel:#ff7b6b;--mp-sea:#0d1a26;--mp-land:#1c2a36}}
