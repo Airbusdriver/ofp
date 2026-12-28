@@ -21,6 +21,9 @@ import { parseRefile } from './refile.js';
 import { renderRefile } from './refile-view.js';
 import { parseSr } from './sr.js';
 import { renderSr } from './sr-view.js';
+import { chartKind, analyzeCharts } from './charts.js';
+import { grabChart, saveCharts, loadCharts } from './charts-load.js';
+import { chartOver } from './charts-view.js';
 import { parseBrief, CHECKLIST } from './brief.js';
 import { renderBrief, bindBrief } from './brief-view.js';
 import { renderSecy, secyNotams, secyDepLevel } from './secy-view.js';
@@ -38,7 +41,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.30.1';
+const APP_VERSION = '1.31.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -100,28 +103,32 @@ drop.addEventListener('dragover', e => { e.preventDefault(); });
 drop.addEventListener('drop', e => { e.preventDefault(); const f = [...e.dataTransfer.files].filter(x => /pdf$/i.test(x.name)); if (f.length) loadFiles(f); });
 
 const last = store.get('nf.last', null);
-if (last && last.lines) { const b = $('#btnLast'); b.hidden = false; b.textContent = `마지막 OFP 다시 열기 (${last.name})`; b.onclick = () => { state.lines = last.lines; state.prep = null; state.tko = null; state.name = last.name; analyzeAndRender(); }; }
+if (last && last.lines) { const b = $('#btnLast'); b.hidden = false; b.textContent = `마지막 OFP 다시 열기 (${last.name})`; b.onclick = () => { state.lines = last.lines; state.chImgs = null; state.ch = { loading: true }; state.prep = null; state.tko = null; state.name = last.name; const L = state.lines; analyzeAndRender(); loadCharts(last.at).then(c => { if (state.lines === L) { state.ch = c; render(); } }); }; }
 
 async function loadFiles(files) {
   const st = $('#status'), pg = $('#prog'), bar = pg.querySelector('i');
   $('#result').hidden = true; drop.hidden = false; pg.hidden = false; bar.style.width = '0';
   const t0 = performance.now();
   try {
-    let all = [];
+    let all = []; const imgs = [];
     for (let k = 0; k < files.length; k++) {
       st.textContent = `${files[k].name} 읽는 중…`;
       const buf = new Uint8Array(await files[k].arrayBuffer());
-      const lines = await extractLines(pdfjs, buf, (p, n) => { bar.style.width = `${Math.round(((k + p / n) / files.length) * 100)}%`; st.textContent = `${files[k].name} — ${p}/${n} 페이지`; });
+      const lines = await extractLines(pdfjs, buf, (p, n) => { bar.style.width = `${Math.round(((k + p / n) / files.length) * 100)}%`; st.textContent = `${files[k].name} — ${p}/${n} 페이지`; }, async (doc, p, lines) => {
+        const kind = chartKind(lines); if (!kind) return; // 난류 지도·수직 단면도 쪽만 그림으로 읽는다
+        try { const c = await grabChart(pdfjs, await doc.getPage(p), kind, p); if (c) imgs.push(c); } catch (e) { console.error('차트 읽기 실패', p, e); }
+      });
       all = all.concat(lines.map(l => ({ t: l.t, p: l.p, f: k })));
     }
     // OFP가 먼저, NOTAM 패키지가 뒤에 오도록 파일 순서 정리
     const hasPkg = k => all.some(l => l.f === k && PKG_START_RE.test(l.t));
     if (files.length > 1) { const order = files.map((_, k) => k).sort((a, b) => hasPkg(a) - hasPkg(b)); all = order.flatMap(k => all.filter(l => l.f === k)); }
     state.lines = all.map(({ t, p }) => ({ t, p })); state.prep = null; state.tko = null;
-    state.name = files.map(f => f.name).join(' + ');
-    if (!store.set('nf.last', { name: state.name, lines: state.lines, at: Date.now() })) console.warn('저장 공간 부족 — 마지막 OFP 저장 생략');
+    state.name = files.map(f => f.name).join(' + '); state.chImgs = imgs; state.ch = null; const at = Date.now();
+    if (!store.set('nf.last', { name: state.name, lines: state.lines, at })) console.warn('저장 공간 부족 — 마지막 OFP 저장 생략');
     state.readMs = Math.round(performance.now() - t0);
     analyzeAndRender();
+    saveCharts(at, state.ch);
   } catch (err) {
     console.error(err); st.textContent = `PDF를 읽지 못했습니다: ${err.message || err}`;
   } finally { pg.hidden = true; }
@@ -167,6 +174,13 @@ function analyzeAndRender() {
   if (state.tko == null) { const s = store.get('nf.tko', {}); state.tko = s.k === tkoKey(state.prep.ofp) ? s.v : ''; }
   const etdOverride = parseEtd(state.prep.ofp);
   state.R = evaluate(state.prep, etdOverride != null ? { ...settings, etdOverride } : settings);
+  if (state.chImgs) { // 차트 판독은 새 PDF를 열 때 한 번 (항로 좌표가 필요해 evaluate 뒤에)
+    const im = state.chImgs, p0 = state.R.ctx.pts && state.R.ctx.pts[0]; state.chImgs = null;
+    try {
+      state.ch = im.length && state.sr ? analyzeCharts(im, state.sr.legs, p0 && p0.name === state.prep.ofp.dep ? p0 : null) : null;
+      if (state.ch) for (const f of [...state.ch.asc, ...state.ch.cross]) { const g = im.find(x => x.p === f.p); f.jpg = g.jpg; f.vw = g.vw; f.vh = g.vh; }
+    } catch (e) { console.error(e); state.ch = null; }
+  }
   state.ms = Math.round(performance.now() - t0);
   drop.hidden = true; $('#result').hidden = false;
   render();
@@ -227,6 +241,7 @@ function render() {
   tabN.apmap = new Set(notams.filter(n => AP_SECTS.includes(n.sect) && n.a.status !== 'excluded' && surfaceOf(n).items.length).map(n => n.key)).size; // 활주로·유도로·주기장 폐쇄·제한을 읽은 관련·검토 공항 NOTAM 수
   const sr = state.sr;
   tabN.sr = !sr || !sr.ok ? '?' : sr.segs.length ? `${sr.segs.length}구간·${sr.max}` : `최대${sr.max}`;
+  { const ov = chartOver(state.ch); if (ov && ov.segs.length) tabN.sr += ` 중첩${ov.segs.length}`; }
   tabN.brief = state.bf ? `${Object.values(state.bfF?.ck || {}).filter(Boolean).length}/${CHECKLIST.length}` : '?'; // 누락 체크 개수
   tabN.bp = bpCount(bpStore.data, bpUi());
   const hasSecy = secyNotams(notams).length > 0, secyLv = hasSecy ? secyDepLevel(notams, ofp) : null;
@@ -312,7 +327,7 @@ function render() {
     <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg" id="grpAll" title="그룹 머리(FIR·공항)를 모두 접거나 펼칩니다"><button type="button" data-a="close"${state.q.trim() ? ' disabled' : ''}>모두 접기</button><button type="button" data-a="open"${state.q.trim() ? ' disabled' : ''}>모두 펼치기</button></div>`}
   </div>`;
-  h += isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr, gate: state.gate, gateSt: state.gateSt, gateReg: ofpReg() }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : state.tab === 'alt' ? `${eraPanel(state.R)}<div id="list">${renderList()}</div>` : state.tab === 'secy' ? `<div id="secy">${renderSecy(notams, ofp, state.bfF && state.bfF.alert)}</div><div class="grp">원문 · 해석<span class="ln"></span></div><div id="list">${renderList()}</div>` : `<div id="list">${renderList()}</div>`;
+  h += isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr, gate: state.gate, gateSt: state.gateSt, gateReg: ofpReg() }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx, state.ch)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : state.tab === 'alt' ? `${eraPanel(state.R)}<div id="list">${renderList()}</div>` : state.tab === 'secy' ? `<div id="secy">${renderSecy(notams, ofp, state.bfF && state.bfF.alert)}</div><div class="grp">원문 · 해석<span class="ln"></span></div><div id="list">${renderList()}</div>` : `<div id="list">${renderList()}</div>`;
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
   syncStickyTop(); updFirBar();

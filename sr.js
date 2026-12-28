@@ -14,11 +14,13 @@ export function parseSr(T) {
     const t = T[i].trim();
     if (/^ROUTE TO ALTN/.test(t) || /^END OF JEPPESEN/.test(t)) break; // 본 navlog만 (REFILE navlog 제외)
     const a = /^(\d{4})\s+[NS]\d{2}\s+\d{2}\.\d\s+\d{3}\s+(\S+)\s+\S+\s+(\d{4})\s+(\d{2})\s+(.*)$/.exec(t);
+    const la = /^\d{4}\s+([NS])(\d{2})\s+(\d{2}\.\d)/.exec(t);
     if (!a) continue;
     // 두 번째 줄: "IKEKA E123 21.3 253 / 47 398 00.30 0144/"
     let j = i + 1; while (j < T.length && j < i + 4 && !/^\S+\s+[EW]\d{3}\s+\d{2}\.\d/.test(T[j].trim())) j++;
     const b = /^(\S+)\s+[EW]\d{3}\s+\d{2}\.\d\b.*?(\d{2})\.(\d{2})\s+\d{4}\/$/.exec((T[j] || '').trim());
     if (!b) continue;
+    const lo = /^\S+\s+([EW])(\d{3})\s+(\d{2}\.\d)/.exec(T[j].trim());
     // 첫 줄 뒷부분: WIND/COMP(공백 포함 가능: "21020 000") · SR · TAS · ZT · B/O → 끝에서부터 읽는다
     const tk = a[5].trim().split(/\s+/);
     if (tk.length < 5) { i = j; continue; }
@@ -33,6 +35,7 @@ export function parseSr(T) {
       from: prev, to: name, dist: +a[1], fl: /^\d{3}$/.test(a[2]) ? +a[2] : null, phase: /^\d{3}$/.test(a[2]) ? 'CRZ' : a[2],
       sr: /^\d{1,2}$/.test(srTok) ? +srTok : null, tas: /^\d{3}$/.test(tasTok) ? +tasTok : null,
       wind: /^\.+$/.test(wind) ? '' : wind, cum: +b[2] * 60 + +b[3], fir: curFir,
+      lat: la ? (+la[2] + la[3] / 60) * (la[1] === 'S' ? -1 : 1) : null, lon: lo ? (+lo[2] + lo[3] / 60) * (lo[1] === 'W' ? -1 : 1) : null,
     };
     r.legs.push(leg);
     prev = name;

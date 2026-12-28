@@ -10,7 +10,7 @@ const EARTH_NM = 3440.065;
 /* ------------------------------------------------------------------ */
 /* PDF → 줄 단위 텍스트                                                 */
 /* ------------------------------------------------------------------ */
-export async function extractLines(pdfjs, data, onProgress) {
+export async function extractLines(pdfjs, data, onProgress, onPage) {
   const doc = await pdfjs.getDocument({ data, isEvalSupported: false, useSystemFonts: true, disableFontFace: true }).promise;
   const out = [];
   const N = doc.numPages, BATCH = 4;
@@ -27,6 +27,7 @@ export async function extractLines(pdfjs, data, onProgress) {
         if (PKG_END_RE.test(t)) seenPkgEnd = true;
         out.push({ t, p });
       }
+      if (onPage) await onPage(doc, p, lines);
       onProgress && onProgress(p, N);
     }
   }
