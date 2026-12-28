@@ -30,7 +30,7 @@ import { renderSecy, secyNotams, secyDepLevel } from './secy-view.js';
 import { buildMap } from './map.js';
 import { AIRNAMES, airName } from './airnames.js';
 import { acftInfo, renderAcft } from './acft.js';
-import { findGate, fetchGates, gateHtml, gateBarHtml, pickGate, gateField, apiGate } from './gate.js';
+import { findGate, fetchGates, gateHtml, gateBarHtml, gateBarInfo, autoMsg, pickGate, gateField, apiGate } from './gate.js';
 import { parseRegCheck, renderRegCheck } from './regcheck.js';
 import { renderMap, bindMap } from './map-view.js';
 import { airportList, surfaceOf, AP_SECTS } from './airmap.js';
@@ -41,7 +41,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.32.0';
+const APP_VERSION = '1.33.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -293,7 +293,7 @@ function render() {
         placeholder="${plannedZ}" value="${esc(state.tko || '')}" aria-label="이륙시간 UTC HHMM"><b>Z</b>${tkoSet ? ' <button id="tkoClr" class="mini" title="계획 ETD로 되돌리기">계획으로</button>' : ''}</span>
       <span class="kv">ETA <b>${fmtZ(ctx.eta, false)}</b>${tkoSet ? ' <span class="chip">이륙 기준</span>' : ''}</span>
       <span class="kv">비행시간 <b>${ofp.flightMin != null ? `${Math.floor(ofp.flightMin / 60)}:${String(ofp.flightMin % 60).padStart(2, '0')}` : '—'}</b></span>
-      <span class="kv" id="gateBar">${gateBar()}</span>
+      <span class="kv gbox" id="gateBar">${gateBar()}</span>
     </div>
     <div class="flt sub">
       <span class="kv">ALTN <b>${esc(ofp.altn || '—')}</b></span>
@@ -382,9 +382,16 @@ function briefHooks(ofp) {
 }
 
 // 인천 게이트·주기장: 저장해 둔 값을 먼저 보이고, 온라인이면 새로 받는다. 받지 못해도 다른 기능에는 영향 없음
-function loadGate(ofp) {
+// auto('불러오기'): 자료에 값이 있으면 입력값을 지우고 자료 값을 쓴다. 없으면 입력값을 지키고 이유를 알린다
+function loadGate(ofp, auto = false) {
   const k = tkoKey(ofp), blank = findGate(null, ofp);
-  state.gate = null; state.gateSt = '';
+  state.gate = null; state.gateSt = ''; state.gateMsg = '';
+  const done = ok => {
+    if (!auto) return;
+    const f = gateField(state.gate);
+    if (apiGate(state.gate) && state.bfF[f]) { delete state.bfF[f]; delete state.bfF[f + 'Api']; store.set('nf.brief', { k, v: state.bfF }); }
+    state.gateMsg = autoMsg(state.gate, state.bfF, ok);
+  };
   if (!blank) return; // 인천 출발·도착편이 아님
   const s = store.get('nf.gate', {});
   state.gate = s.k === k && s.v ? s.v : blank;
@@ -394,26 +401,39 @@ function loadGate(ofp) {
     if (!cur()) return;
     const g = findGate(d, ofp);
     if (g.row || !state.gate.row) { state.gate = g; store.set('nf.gate', { k, v: g }); } // 자료에서 빠진 지난 편은 마지막 값을 유지
-    state.gateSt = '';
-  }).catch(() => { if (cur()) state.gateSt = 'fail'; }).finally(() => { if (cur()) paintGate(); });
+    state.gateSt = ''; done(true);
+  }).catch(() => { if (cur()) { state.gateSt = 'fail'; done(false); } }).finally(() => { if (cur()) paintGate(); });
 }
 const ofpReg = () => state.rg?.ofpReg || state.mel?.reg || null;
-const gateBar = () => gateBarHtml(state.gate, state.bfF);
+const gateBar = () => gateBarHtml(state.gate, state.bfF, state.gateSt, state.gateMsg);
 function paintGate() { // 입력 중인 칸이 사라지지 않게 게이트 부분만 바꾼다
-  const bar = document.querySelector('#gateBar'); if (bar) bar.innerHTML = gateBar();
+  const info = document.querySelector('#gateBarInfo'), inp = document.querySelector('#gateIn'), pk = pickGate(state.gate, state.bfF);
+  if (info) info.innerHTML = gateBarInfo(state.gate, state.bfF, state.gateSt, state.gateMsg);
+  if (inp) { inp.classList.toggle('set', pk.man); if (inp !== document.activeElement) inp.value = pk.val; }
   const box = document.querySelector('#gateInfo'); if (!box) return;
-  if (store.get('nf.briefMode', 'edit') === 'read') { const y = scrollY; render(); scrollTo(0, y); return; }
+  if (store.get('nf.briefMode', 'edit') === 'read' && document.activeElement !== inp) { const y = scrollY; render(); scrollTo(0, y); return; }
   box.innerHTML = gateHtml(state.gate, state.bfF, ofpReg(), state.gateSt);
   const p = pickGate(state.gate, state.bfF);
   for (const i of document.querySelectorAll(`#brief input[data-k="f.${gateField(state.gate)}"]`)) if (i !== document.activeElement) { i.value = p.val; i.classList.toggle('bf-o', !!p.val && !p.man); }
 }
 // 직접 입력: 그때의 자료값을 함께 적어 두어, 나중에 자료가 바뀌면 자료가 우선하게 한다
 function gateTyped(k) {
+  state.gateMsg = '';
   if (k === gateField(state.gate)) state.bfF[k + 'Api'] = apiGate(state.gate);
   store.set('nf.brief', { k: tkoKey(state.prep.ofp), v: state.bfF });
   paintGate();
 }
-document.addEventListener('click', e => { if (e.target.closest?.('.gbar')) goGate(); });
+// 정보줄 게이트 칸: BRIEF 탭의 입력칸과 같은 값을 쓴다
+document.addEventListener('click', e => {
+  if (e.target.id === 'gateMap') goGate();
+  else if (e.target.id === 'gateAuto') loadGate(state.prep.ofp, true);
+});
+document.addEventListener('input', e => {
+  if (e.target.id !== 'gateIn') return;
+  const k = gateField(state.gate); state.bfF[k] = e.target.value; gateTyped(k);
+});
+document.addEventListener('change', e => { if (e.target.id === 'gateIn') setTimeout(paintGate); });
+document.addEventListener('keydown', e => { if (e.target.id === 'gateIn' && e.key === 'Enter') e.target.blur(); });
 function goGate() {
   state.tab = 'brief'; render();
   document.querySelector('#gateInfo')?.closest('tr')?.scrollIntoView({ block: 'center' });
