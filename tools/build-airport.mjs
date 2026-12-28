@@ -50,7 +50,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!/^[A-Z]{4}$/.test(icao || '')) { console.error('사용법: node tools/build-airport.mjs <ICAO> [overpass.json]'); process.exit(1); }
   let j;
   if (file) j = JSON.parse(fs.readFileSync(file, 'utf8'));
-  else { const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'User-Agent': 'ofp-summary-build/1.0' }, body: new URLSearchParams({ data: query(icao) }) }); if (!r.ok) throw new Error(`Overpass ${r.status}`); j = await r.json(); }
+  else { const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'User-Agent': 'ofp-summary-build/1.0 (+https://github.com/Airbusdriver/ofp)' }, body: new URLSearchParams({ data: query(icao) }) }); if (!r.ok) throw new Error(`Overpass ${r.status}`); j = await r.json(); }
   const o = convert(icao, j), f = path.join(dir, `${icao}.js`);
   fs.writeFileSync(f, `// ${icao} 공항 지도 — ${o.credit}, ${o.date} 기준. 참고용(공식 항공 데이터 아님)\nexport default ${JSON.stringify(o)};\n`);
   const named = o.twy.filter(t => t.ref).length;
