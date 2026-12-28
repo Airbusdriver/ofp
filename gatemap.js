@@ -12,7 +12,7 @@ const POS = Object.fromEntries((
   '282:121,169 283:76,152 284:30,160 285:32,208 286:73,230 287:40,266 288:73,302 289:28,310 290:28,356 291:70,382').split(' ').map(s => { const [k, v] = s.split(':'); return [k, v.split(',').map(Number)]; }));
 export const baseStand = s => { const m = /^(\d{3})[LR]?$/.exec(s || ''); return m && POS[m[1]] ? m[1] : null; };
 
-export function gateMapHtml(stand, gate) {
+export function gateMapHtml(stand, gate, man = false) {
   const at = stand || gate, b = baseStand(at);
   if (!at) return '';
   if (!b) return `<div class="note">${esc(at)}번은 제2터미널 약식 배치도에 없는 위치입니다.</div>`;
@@ -25,5 +25,5 @@ export function gateMapHtml(stand, gate) {
     ${dots}
     <g class="gm-x"><circle class="gm-r" cx="${x}" cy="${y}" r="33"/><circle cx="${x}" cy="${y}" r="26"/><text x="${x}" y="${y + 7}"${at.length > 3 ? ' style="font-size:17px"' : ''}>${esc(at)}</text></g>
     <g class="gm-c" transform="translate(820 500)"><g transform="rotate(-54)"><path d="M0 34V-26M-9 -12L0 -30L9 -12"/></g><text x="-38" y="-24">N</text></g>
-  </svg><div class="note">약식 배치도(축척 아님) · 채운 원 = ${stand ? '주기장' : '게이트'} ${esc(at)}${other ? ` · 굵은 테두리 = 게이트 ${esc(gate)}` : ''} · 지상활주는 공식 차트로</div>`;
+  </svg><div class="note">약식 배치도(축척 아님) · 채운 원 = ${man ? '입력한' : stand ? '주기장' : '게이트'} ${esc(at)}${other ? ` · 굵은 테두리 = 게이트 ${esc(gate)}` : ''} · 지상활주는 공식 차트로</div>`;
 }

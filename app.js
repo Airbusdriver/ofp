@@ -27,7 +27,7 @@ import { renderSecy, secyNotams, secyDepLevel } from './secy-view.js';
 import { buildMap } from './map.js';
 import { AIRNAMES, airName } from './airnames.js';
 import { acftInfo, renderAcft } from './acft.js';
-import { findGate, fetchGates, gateHtml, autoGate } from './gate.js';
+import { findGate, fetchGates, gateHtml, gateBarHtml, pickGate, gateField, apiGate } from './gate.js';
 import { parseRegCheck, renderRegCheck } from './regcheck.js';
 import { renderMap, bindMap } from './map-view.js';
 import { airportList, surfaceOf, AP_SECTS } from './airmap.js';
@@ -38,7 +38,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.30.1';
+const APP_VERSION = '1.31.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -278,6 +278,7 @@ function render() {
         placeholder="${plannedZ}" value="${esc(state.tko || '')}" aria-label="이륙시간 UTC HHMM"><b>Z</b>${tkoSet ? ' <button id="tkoClr" class="mini" title="계획 ETD로 되돌리기">계획으로</button>' : ''}</span>
       <span class="kv">ETA <b>${fmtZ(ctx.eta, false)}</b>${tkoSet ? ' <span class="chip">이륙 기준</span>' : ''}</span>
       <span class="kv">비행시간 <b>${ofp.flightMin != null ? `${Math.floor(ofp.flightMin / 60)}:${String(ofp.flightMin % 60).padStart(2, '0')}` : '—'}</b></span>
+      <span class="kv" id="gateBar">${gateBar()}</span>
     </div>
     <div class="flt sub">
       <span class="kv">ALTN <b>${esc(ofp.altn || '—')}</b></span>
@@ -359,7 +360,7 @@ function briefHooks(ofp) {
     saveF: () => { store.set('nf.brief', { k: tkoKey(ofp), v: state.bfF }); const n = document.querySelector('#tabs button[data-t="brief"] .n'); if (n) n.textContent = `${Object.values(state.bfF.ck || {}).filter(Boolean).length}/${CHECKLIST.length}`; },
     saveG: () => store.set('nf.briefG', briefG()),
     rerender: keepY,
-    gate: () => loadGate(ofp),
+    gate: () => loadGate(ofp), gateTyped, gateDone: () => setTimeout(paintGate),
     setMode: m => { store.set('nf.briefMode', m); keepY(); },
     clearF: () => { if (!confirm('이 비행에 입력한 값(이름·게이트·Alert Level·체크 등)을 지울까요? 회사 표준 문구는 남습니다.')) return; state.bfF = {}; store.set('nf.brief', { k: tkoKey(ofp), v: {} }); keepY(); },
   };
@@ -382,12 +383,25 @@ function loadGate(ofp) {
   }).catch(() => { if (cur()) state.gateSt = 'fail'; }).finally(() => { if (cur()) paintGate(); });
 }
 const ofpReg = () => state.rg?.ofpReg || state.mel?.reg || null;
+const gateBar = () => gateBarHtml(state.gate, state.bfF);
 function paintGate() { // 입력 중인 칸이 사라지지 않게 게이트 부분만 바꾼다
+  const bar = document.querySelector('#gateBar'); if (bar) bar.innerHTML = gateBar();
   const box = document.querySelector('#gateInfo'); if (!box) return;
   if (store.get('nf.briefMode', 'edit') === 'read') { const y = scrollY; render(); scrollTo(0, y); return; }
-  box.innerHTML = gateHtml(state.gate, ofpReg(), state.gateSt);
-  const a = autoGate(state.gate);
-  if (!state.bfF?.gate) for (const i of document.querySelectorAll('#brief input[data-k="f.gate"]')) if (i !== document.activeElement) { i.value = a; i.classList.toggle('bf-o', !!a); }
+  box.innerHTML = gateHtml(state.gate, state.bfF, ofpReg(), state.gateSt);
+  const p = pickGate(state.gate, state.bfF);
+  for (const i of document.querySelectorAll(`#brief input[data-k="f.${gateField(state.gate)}"]`)) if (i !== document.activeElement) { i.value = p.val; i.classList.toggle('bf-o', !!p.val && !p.man); }
+}
+// 직접 입력: 그때의 자료값을 함께 적어 두어, 나중에 자료가 바뀌면 자료가 우선하게 한다
+function gateTyped(k) {
+  if (k === gateField(state.gate)) state.bfF[k + 'Api'] = apiGate(state.gate);
+  store.set('nf.brief', { k: tkoKey(state.prep.ofp), v: state.bfF });
+  paintGate();
+}
+document.addEventListener('click', e => { if (e.target.closest?.('.gbar')) goGate(); });
+function goGate() {
+  state.tab = 'brief'; render();
+  document.querySelector('#gateInfo')?.closest('tr')?.scrollIntoView({ block: 'center' });
 }
 
 /* ---------- BP(Best Practice) 탭 연결 ---------- */
