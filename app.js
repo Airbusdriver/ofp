@@ -11,6 +11,8 @@ import { renderInit } from './init-view.js';
 import { parseMel } from './mel.js';
 import { renderMel } from './mel-view.js';
 import { melStore, isManualFile, label as melLabel } from './meldb.js';
+import { bpStore, isBpFile, bpCount } from './bp.js';
+import { renderBp, bindBp } from './bp-view.js';
 import { parseWx } from './wx.js';
 import { renderWx } from './wx-view.js';
 import { parseEdto } from './edto.js';
@@ -34,7 +36,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.26.2';
+const APP_VERSION = '1.27.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -87,7 +89,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { 
 $('#btnOpen').onclick = () => $('#file').click();
 $('#file').onchange = async e => {
   const files = [...e.target.files]; e.target.value = '';
-  const json = files.filter(f => /\.json$/i.test(f.name)), pdfs = files.filter(f => !/\.json$/i.test(f.name));
+  const isData = f => /\.(json|html?)$/i.test(f.name), json = files.filter(isData), pdfs = files.filter(f => !isData(f));
   if (json.length) await importTranslations(json);
   if (pdfs.length) await loadFiles(pdfs);
 };
@@ -170,7 +172,7 @@ function analyzeAndRender() {
 /* ---------- 렌더링 ---------- */
 const STATUS_KO = { relevant: '관련', review: '검토', excluded: '제외' };
 const TABS = [
-  ['route', '경로·FIR'], ['airport', '출발·도착·교체'], ['alt', 'REFILE·ERA'], ['excluded', '제외됨'], ['all', '전체'], ['map', '지도'], ['apmap', '공항 지도'], ['brief', 'BRIEF'], ['rte', '항로 대조'], ['mel', 'MEL/CDL'], ['wx', 'WX'], ['init', 'INIT'], ['fuel', 'FUEL & LOAD'], ['edto', 'EDTO'], ['refile', 'REFILE 연료'], ['sr', 'SR'],
+  ['route', '경로·FIR'], ['airport', '출발·도착·교체'], ['alt', 'REFILE·ERA'], ['excluded', '제외됨'], ['all', '전체'], ['map', '지도'], ['apmap', '공항 지도'], ['brief', 'BRIEF'], ['bp', 'BP'], ['rte', '항로 대조'], ['mel', 'MEL/CDL'], ['wx', 'WX'], ['init', 'INIT'], ['fuel', 'FUEL & LOAD'], ['edto', 'EDTO'], ['refile', 'REFILE 연료'], ['sr', 'SR'],
 ];
 const NOTAM_TABS = ['route', 'airport', 'alt', 'excluded', 'all', 'map', 'apmap'];
 function tabOfRaw(n) {
@@ -220,11 +222,12 @@ function render() {
   const sr = state.sr;
   tabN.sr = !sr || !sr.ok ? '?' : sr.segs.length ? `${sr.segs.length}구간·${sr.max}` : `최대${sr.max}`;
   tabN.brief = state.bf ? `${Object.values(state.bfF?.ck || {}).filter(Boolean).length}/${CHECKLIST.length}` : '?'; // 누락 체크 개수
+  tabN.bp = bpCount(bpStore.data, bpUi());
   // 비행 종류 탭: EDTO 비행이면 EDTO, REFILE 비행이면 REFILE 연료 (해당 없으면 숨김)
   const tabs = TABS.filter(([k]) => (k !== 'edto' || hasEd) && (k !== 'refile' || hasRf));
   if ((state.tab === 'edto' && !hasEd) || (state.tab === 'refile' && !hasRf)) state.tab = 'route';
-  const isFuel = state.tab === 'fuel', isInit = state.tab === 'init', isMel = state.tab === 'mel', isWx = state.tab === 'wx', isEd = state.tab === 'edto', isRf = state.tab === 'refile', isSr = state.tab === 'sr', isMap = state.tab === 'map', isBf = state.tab === 'brief', isAm = state.tab === 'apmap';
-  const isRc = state.tab === 'rte' || isMap || isAm || isFuel || isInit || isMel || isWx || isEd || isRf || isSr || isBf;
+  const isFuel = state.tab === 'fuel', isInit = state.tab === 'init', isMel = state.tab === 'mel', isWx = state.tab === 'wx', isEd = state.tab === 'edto', isRf = state.tab === 'refile', isSr = state.tab === 'sr', isMap = state.tab === 'map', isBf = state.tab === 'brief', isBp = state.tab === 'bp', isAm = state.tab === 'apmap';
+  const isRc = state.tab === 'rte' || isMap || isAm || isFuel || isInit || isMel || isWx || isEd || isRf || isSr || isBf || isBp;
 
   const apList = isAm ? airportList(state.R) : [];
   if (isAm && !state.am) state.am = { icao: apList[0]?.icao, exc: false, sel: null, v: {} };
@@ -301,7 +304,7 @@ function render() {
     <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg" id="grpAll" title="그룹 머리(FIR·공항)를 모두 접거나 펼칩니다"><button type="button" data-a="close"${state.q.trim() ? ' disabled' : ''}>모두 접기</button><button type="button" data-a="open"${state.q.trim() ? ' disabled' : ''}>모두 펼치기</button></div>`}
   </div>`;
-  h += isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
+  h += isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
   syncStickyTop(); updFirBar();
@@ -325,10 +328,11 @@ function render() {
     tko.onkeydown = e => { if (e.key === 'Enter') tko.blur(); };
     const clr = el.querySelector('#tkoClr'); if (clr) clr.onclick = () => apply('');
   }
+  if (isBp) bindBp(el.querySelector('#bp'), bpStore.data, bpUi(), bpHooks);
   if (isBf && state.bf) bindBrief(el.querySelector('#brief'), state.bfF, briefG(), briefHooks(ofp));
   if (isAm && apList.length) bindAirMap(el.querySelector('#airmap'), state.R, state.am, airHooks()).catch(e => console.error('공항 지도 오류', e));
   if (isMap && state.mapM) bindMap(el.querySelector('#map'), state.mapM, state.map, mapHooks()).catch(e => console.error('지도 오류', e));
-  for (const b of el.querySelectorAll('.mel-import')) b.onclick = () => $('#trFile').click();
+  for (const b of el.querySelectorAll('.mel-import, .bp-import')) b.onclick = () => $('#trFile').click();
   if (isRc) return;
   el.querySelector('#view').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.view = b.dataset.v; store.set('nf.view', state.view); render(); };
   const q = el.querySelector('#q');
@@ -350,6 +354,16 @@ function briefHooks(ofp) {
     clearF: () => { if (!confirm('이 비행에 입력한 값(이름·게이트·Alert Level·체크 등)을 지울까요? 회사 표준 문구는 남습니다.')) return; state.bfF = {}; store.set('nf.brief', { k: tkoKey(ofp), v: {} }); keepY(); },
   };
 }
+
+/* ---------- BP(Best Practice) 탭 연결 ---------- */
+// 보기·답 가리기·셀프 체크는 모든 비행 공통(nf.bp). 내용은 bpStore(IndexedDB)
+let _bpUi = null;
+function bpUi() { return _bpUi ||= store.get('nf.bp', {}); }
+const bpHooks = {
+  save: () => store.set('nf.bp', bpUi()),
+  rerender: () => { const y = scrollY; render(); scrollTo(0, y); },
+  count: t => { const n = document.querySelector('#tabs button[data-t="bp"] .n'); if (n) n.textContent = t; },
+};
 
 /* ---------- 지도 탭 연결 ---------- */
 function mapHooks() {
@@ -575,18 +589,19 @@ function literalBlock(n) {
 function refreshListKeepScroll() { const y = scrollY; refreshList(); scrollTo(0, y); }
 
 /* ---------- 번역 파일 ---------- */
-async function importTranslations(files) { // 번역 파일과 MEL·CDL 데이터 파일을 함께 받는다
-  const msgs = []; let melIn = false;
+async function importTranslations(files) { // 번역 파일, MEL·CDL 데이터 파일, Best Practice 파일을 함께 받는다
+  const msgs = []; let melIn = false, bpIn = false;
   for (const f of files) {
     try {
       const text = await f.text();
+      if (isBpFile(text)) { msgs.push(`${f.name}: ${await bpStore.import(text, f.name)}`); bpIn = true; continue; }
       if (isManualFile(text)) { msgs.push(`${f.name}: ${await melStore.import(JSON.parse(text))}`); melIn = true; continue; }
       const r = trStore.importText(text); msgs.push(`${f.name}: ${r.added}건 불러옴${r.flight ? ` (${r.flight})` : ''}`);
     } catch (e) { msgs.push(`${f.name}: ${e.message}`); }
   }
   alert(msgs.join('\n'));
-  if (state.R) { if (melIn && state.tab === 'mel') { const y = scrollY; render(); scrollTo(0, y); } else if (document.getElementById('list')) refreshListKeepScroll(); }
-  melInfo();
+  if (state.R) { if (bpIn || (melIn && state.tab === 'mel')) { const y = scrollY; render(); scrollTo(0, y); } else if (document.getElementById('list')) refreshListKeepScroll(); }
+  melInfo(); bpInfo();
   const c = $('#trCount'); if (c) c.textContent = `저장된 번역 ${trStore.count()}건`;
 }
 
@@ -598,6 +613,16 @@ $('#sClearMel').onclick = async () => {
   if (!(melStore.data.mel || melStore.data.cdl) || !confirm('이 기기에 저장된 MEL·CDL 데이터를 지울까요?')) return;
   try { await melStore.clear(); } catch (e) { alert(`지우지 못했습니다: ${e.message || e}`); }
   melInfo(); if (state.R && state.tab === 'mel') render();
+};
+
+/* ---------- Best Practice 데이터 ---------- */
+function bpInfo() { const d = bpStore.data; $('#bpInfo').textContent = d ? d.name || '불러옴' : '없음'; }
+bpStore.load().then(d => { bpInfo(); if (d && state.R) { const y = scrollY; render(); scrollTo(0, y); } });
+$('#sImportBp').onclick = () => $('#trFile').click();
+$('#sClearBp').onclick = async () => {
+  if (!bpStore.data || !confirm('이 기기에 저장된 Best Practice 내용을 지울까요?')) return;
+  try { await bpStore.clear(); } catch (e) { alert(`지우지 못했습니다: ${e.message || e}`); }
+  bpInfo(); if (state.R) render();
 };
 
 /* ---------- 설정 ---------- */
