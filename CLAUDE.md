@@ -106,10 +106,12 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공�
 ## 공항 지도 탭 (v1.26.0, airmap.js · airmap-view.js · airports/) — NOTAM 줄 맨 오른쪽
 - 출발·도착·교체·REFILE 공항 배치 위에 활주로·유도로·주기장 폐쇄(빨강)·제한(노랑)을 칠한다. 판정은 목록과 같은 a.status(이륙시간 입력 반영), 시간대 밖 NOTAM은 기본 숨김
 - 지도 소스(사용자 결정): 무료 소스만 쓴다. OpenStreetMap(ODbL, 화면에 출처·데이터 날짜 표시). 미국 공항은 FAA Open Data(Airport Diagram GIS)를 우선 쓰는 안이 있으나 아직 구현하지 않음. Jeppesen AMM 데이터는 넣지 않는다
+- **들어 있는 공항(사용자 결정: 대한항공 A350 취항지만):** RKSI RJAA RJTT RJBB RJGG RJFF ZSPD RCTP VHHH VTBS WIII NZAA LEBL LEMD LIRF LIMC CYYZ (17곳, 1.1MB, OSM 2026-12-28). 근거: aerolopa.com OAG 스케줄 2026-12-26~2027-01-24. 취항지가 바뀌면 `airports/list.txt`를 고친다
+- **자동 받기:** `airports/list.txt`를 고쳐 `airport-map` 브랜치에 올리면 GitHub Actions(`.github/workflows/airports.yml` → `tools/fetch-airports.mjs`)가 없는 공항만 받아 커밋한다. 결과는 `airports/report.txt`. Overpass는 User-Agent로 앱을 밝히지 않으면 406으로 거절한다. 받은 뒤 sw.js FILES 추가·VERSION 올리기는 손으로 한다
 - 데이터 만들기: `node tools/build-airport.mjs <ICAO> [overpass.json]` → airports/<ICAO>.js, manifest.js 갱신. **새 파일은 sw.js FILES에 추가하고 VERSION을 올린다.** 데이터가 없는 공항은 읽은 NOTAM 목록만 보여준다
 - **추측해서 칠하지 않는다:** 구간(BTN A AND B, FM E TO THR 23R, SOUTH OF S)은 지도에서 잘라 칠하고, 자르지 못하거나 남는 문구가 있으면(`TWY B3 M F`) 전체를 점선으로. 단계별 공사 NOTAM(PHASE), 지도에 없는 이름, 읽지 못한 문장은 '표시하지 못한 NOTAM'에 남기고 경고한다
 - 야간 모드에서는 일반 활주로·유도로를 어두운 갈색으로 두어 폐쇄(빨강)와 구분한다
-- 검증(v1.26.0): AAR541 공항 NOTAM 문장 + 가상 배치로 헤드리스 Chrome 820×1180·1180×820 확인. 실제 공항 데이터·원본 PDF·iPad 실기 확인은 아직
+- 검증(v1.26.0): AAR541 공항 NOTAM 문장 + 가상 배치로 헤드리스 Chrome 820×1180·1180×820 확인. 실제 인천 데이터: 활주로 길이가 OFP 값과 일치(16L/34R 3,999m = 13,123ft), AAR541 인천 NOTAM의 STAND 505·711 표시, 17개 공항 오프라인 저장 후 서버를 끄고 열림, 모든 탭 콘솔 오류 없음. 인천 서쪽 활주로(16R/34L) 이탈 유도로 P1~P11 등은 OSM에 이름이 없다(폐쇄 NOTAM은 표시하지 못한 목록에 남음). 원본 PDF·iPad 실기 확인은 아직
 
 ## 공항 이름 (v1.20.0, airnames.js · tools/airnames-list.mjs)
 - 메인 정보줄 제목 아래에 `출발 / 도착 / 교체` 3줄로 `ICAO 한국어 도시명+공항명 / ENGLISH CITY+AIRPORT`(한국어 먼저)를 표시한다. 교체 공항은 `ofp.altn`
