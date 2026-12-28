@@ -20,7 +20,7 @@
 ## 저장소와 배포
 - 저장소: https://github.com/Airbusdriver/ofp (main 브랜치 루트)
 - 웹 주소: https://airbusdriver.github.io/ofp/
-- 현재 버전: v1.27.0 (2026-12-28, BRIEF 탭 인천 게이트·주기장 — gate.js) — v1.26.2 (2026-12-28, NO GLIDESLOPE CAPTURE TAB 누르면 FCOM 상세 표시) — v1.26.1 (2026-12-28, D) 운용시간 `1410/2030`(일본식 빗금)·`30-DEC 03`·`2027 JAN` 읽기, 공항 지도 `A1 THRU A10`·`SPOT`·괄호 구간 읽기) — v1.26.0 (공항 지도 탭 — airmap.js) — v1.25.0 (2026-12-28, MEL/CDL 탭에 MEL·CDL 조건·절차·그림·개정 번호 표시 — 기기에 불러온 데이터 파일 사용) — v1.24.2 (2026-12-26, FUEL & LOAD ZFWCG 30.0% 고정) — v1.24.1 (2026-12-26, MEL 번호에 `_350` 같은 접미가 있으면 못 읽고 NIL로 표시하던 문제 수정) — v1.24.0 (2026-12-26, 등록기호 대조 — OFP 등록기호 vs ATS FPL REG/, FOM S9.2.4.2) — v1.23.4 (2026-12-26, HL8521·HL8522·HL8597·HL8598·HL8746에 'NO GLIDESLOPE CAPTURE DURING APPROACH' TAB 표시) — v1.23.3 (2026-12-23, NGO 공항명을 주부 센트레아 / CHUBU CENTRAIR로 변경) — v1.23.2 (2026-12-17, 기체 칩에 REG·MSN 함께 표시, WV 표를 lb 기준으로) — v1.23.1 (2026-12-17, 기체 차이에 FCD keys 추가) — v1.23.0 (2026-12-17, 메인 정보줄에 A350 기번별 KE/OZ 기체 차이 표시 — acft.js) — v1.22.7 (2026-12-17, 대한항공 OFP NOTAM 패키지 인식 — `KOREAN AIR NOTAM PACKAGE n` / `END OF KOREAN AIR NOTAM PACKAGE n` 머리(core.js PKG_START_RE·PKG_END_RE), `Page n` 쪽 번호 줄 무시, `EDTO:` 목록 줄, 두 줄로 나뉜 NOTAM 머리 합치기, `SECY / SECURITY INFORMATION` 보안 섹션(출발·도착·교체 탭, 그룹 '보안')) — v1.22.6 (2026-12-17, 구형 iOS Safari에서 PDF가 안 열리던 문제 수정 — ReadableStream for-await 보완 코드 rs-polyfill.js를 본 페이지와 워커(pdf.worker.entry.mjs)에 먼저 로드) — v1.22.5 맨 위 '오프라인 사용 가능' 옆에 실행 중인 앱 버전 표시) — v1.22.4 REFILE 결심점이 좌표 지점일 때 navlog 매칭·요약 표 읽기 수정, v1.22.3 OFP를 열면 항로 대조 탭부터, v1.22.2 BRIEF 대본 문구를 사용자 수정본으로 교체, v1.22.1 항로 대조 — 이름이 달라도 좌표가 같으면 일치, v1.22.0 BRIEF 탭(합동 브리핑 대본), v1.21.2 지도 iPad 터치 먹통 수정, v1.21.1 지도 공항 누르는 영역 크기 수정, v1.21.0 지도에 좌표 없는 NOTAM을 지점·항로 이름 기준으로 표시, v1.20.1 지도 배경 데이터, v1.20.0 정보줄 공항 이름 한국어/영어, v1.19.1 지도에서 NOTAM 누르면 해석·원문 전체 표시, v1.19.0 지도 탭(배경 레이어는 mapdata/ 별도 파일), v1.18.0 NOTAM 그룹 모두 접기/모두 펼치기, v1.17.1 정보줄 3줄 재배치 + 등록부호, v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 v1.19.1 이후 ofp로 변경)
+- 현재 버전: v1.28.0 (2026-12-28, BRIEF 탭 인천 게이트·주기장·배치도 — gate.js·gatemap.js) — v1.27.0 (2026-12-28, BP 탭 — A350 Best Practice 정리 파일을 기기에 불러와 표시) — v1.26.2 (2026-12-28, NO GLIDESLOPE CAPTURE TAB 누르면 FCOM 상세 표시) — v1.26.1 (2026-12-28, D) 운용시간 `1410/2030`(일본식 빗금)·`30-DEC 03`·`2027 JAN` 읽기, 공항 지도 `A1 THRU A10`·`SPOT`·괄호 구간 읽기) — v1.26.0 (공항 지도 탭 — airmap.js) — v1.25.0 (2026-12-28, MEL/CDL 탭에 MEL·CDL 조건·절차·그림·개정 번호 표시 — 기기에 불러온 데이터 파일 사용) — v1.24.2 (2026-12-26, FUEL & LOAD ZFWCG 30.0% 고정) — v1.24.1 (2026-12-26, MEL 번호에 `_350` 같은 접미가 있으면 못 읽고 NIL로 표시하던 문제 수정) — v1.24.0 (2026-12-26, 등록기호 대조 — OFP 등록기호 vs ATS FPL REG/, FOM S9.2.4.2) — v1.23.4 (2026-12-26, HL8521·HL8522·HL8597·HL8598·HL8746에 'NO GLIDESLOPE CAPTURE DURING APPROACH' TAB 표시) — v1.23.3 (2026-12-23, NGO 공항명을 주부 센트레아 / CHUBU CENTRAIR로 변경) — v1.23.2 (2026-12-17, 기체 칩에 REG·MSN 함께 표시, WV 표를 lb 기준으로) — v1.23.1 (2026-12-17, 기체 차이에 FCD keys 추가) — v1.23.0 (2026-12-17, 메인 정보줄에 A350 기번별 KE/OZ 기체 차이 표시 — acft.js) — v1.22.7 (2026-12-17, 대한항공 OFP NOTAM 패키지 인식 — `KOREAN AIR NOTAM PACKAGE n` / `END OF KOREAN AIR NOTAM PACKAGE n` 머리(core.js PKG_START_RE·PKG_END_RE), `Page n` 쪽 번호 줄 무시, `EDTO:` 목록 줄, 두 줄로 나뉜 NOTAM 머리 합치기, `SECY / SECURITY INFORMATION` 보안 섹션(출발·도착·교체 탭, 그룹 '보안')) — v1.22.6 (2026-12-17, 구형 iOS Safari에서 PDF가 안 열리던 문제 수정 — ReadableStream for-await 보완 코드 rs-polyfill.js를 본 페이지와 워커(pdf.worker.entry.mjs)에 먼저 로드) — v1.22.5 맨 위 '오프라인 사용 가능' 옆에 실행 중인 앱 버전 표시) — v1.22.4 REFILE 결심점이 좌표 지점일 때 navlog 매칭·요약 표 읽기 수정, v1.22.3 OFP를 열면 항로 대조 탭부터, v1.22.2 BRIEF 대본 문구를 사용자 수정본으로 교체, v1.22.1 항로 대조 — 이름이 달라도 좌표가 같으면 일치, v1.22.0 BRIEF 탭(합동 브리핑 대본), v1.21.2 지도 iPad 터치 먹통 수정, v1.21.1 지도 공항 누르는 영역 크기 수정, v1.21.0 지도에 좌표 없는 NOTAM을 지점·항로 이름 기준으로 표시, v1.20.1 지도 배경 데이터, v1.20.0 정보줄 공항 이름 한국어/영어, v1.19.1 지도에서 NOTAM 누르면 해석·원문 전체 표시, v1.19.0 지도 탭(배경 레이어는 mapdata/ 별도 파일), v1.18.0 NOTAM 그룹 모두 접기/모두 펼치기, v1.17.1 정보줄 3줄 재배치 + 등록부호, v1.17.0 NOTAM 그룹 머리 접기/펼치기, v1.16.1 FPL EET 읽기 수정, v1.16.0 출발·도착·교체 탭 ETD/ETA/교체공항 ETA 고정 칩, v1.14.1 탭 줄 순서 OFP(위)→NOTAM(아래), v1.14.0 FIR 칩 이동·개수 뱃지·상단 고정·맨 위로 버튼, v1.13.1 INIT 순항고도 FPL 15항 기준 / 이전 v1.12.1 (2026-11-20) — 탭을 NOTAM / OFP 두 줄로 정리 (v1.12.0 SR 탭, v1.11.3 아이콘 OFP, v1.11.2 앱 이름 "OFP SUMMARY", 저장소·주소는 v1.19.1 이후 ofp로 변경)
 - 오프라인 주의: 주소는 반드시 끝에 / 를 붙인 https://airbusdriver.github.io/ofp/ 로 연다. / 없는 주소는 서비스워커 범위 밖이라 오프라인에서 열리지 않는다(GitHub 리디렉트가 온라인에서만 동작).
 - **반영 방식(사용자 결정):** 앱 동작에 영향이 없는 변경(CLAUDE.md·README·.gitignore 등 문서·설정)은 PR 없이 main에 바로 올린다. 앱 코드(HTML·JS·sw.js 등)를 바꾸는 변경은 브랜치에서 PR을 열어 사용자 확인을 받은 뒤 합친다.
 - **버전 표시(v1.22.5):** 맨 위 상태 표시(`#offline`)에 `오프라인 사용 가능 · v1.22.5`처럼 실행 중인 app.js의 APP_VERSION을 붙인다. 온라인·오프라인 구분 없이 같은 문구(사용자 결정, '오프라인 · ' 머리 없음). 홈 화면 앱이 새 버전을 받았는지 여기서 확인한다
@@ -37,7 +37,7 @@
 OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공은 KOREAN AIR NOTAM PACKAGE 1~3)를 열면 FPL 항로, navlog 지점, 좌표 구역, FIR 진입시각(EET), 통과 고도, D) 운용시간으로 NOTAM을 관련 / 검토 / 제외로 나누고, 원문과 해석을 함께 보여준다. 처리는 모두 기기 안(iPad Safari·Chrome)에서 오프라인으로 한다.
 
 ### 탭 순서
-경로·FIR / 출발·도착·교체 / REFILE·ERA / 제외됨 / 전체 / 지도 / BRIEF / 항로 대조 / MEL/CDL / WX / INIT / FUEL & LOAD / (EDTO) / (REFILE 연료) / SR
+경로·FIR / 출발·도착·교체 / REFILE·ERA / 제외됨 / 전체 / 지도 / 공항 지도 / BRIEF / BP / 항로 대조 / MEL/CDL / WX / INIT / FUEL & LOAD / (EDTO) / (REFILE 연료) / SR
 (EDTO·REFILE 탭은 해당 비행일 때만 보인다. SR 탭은 항상 맨 오른쪽)
 - **처음 탭(v1.22.3, 사용자 결정):** OFP를 열면(새 PDF·'마지막 OFP 다시 열기' 모두) 항로 대조 탭이 먼저 보인다. 이륙시간 입력 등으로 다시 계산할 때는 보던 탭을 유지한다
 - 화면 배치(v1.12.1, 줄 순서 v1.14.1): 탭을 두 줄로 나눈다 — **OFP 줄이 위**(BRIEF ~ SR, v1.22.0부터 BRIEF가 맨 왼쪽), **NOTAM 줄이 아래**(경로·FIR ~ 전체). 줄마다 칸 너비 균등, 탭 이름 아래에 숫자, 버튼 높이 50px(터치). 폭 640px 이하에서는 4열로 줄바꿈
@@ -116,7 +116,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공�
 - 야간 모드에서는 일반 활주로·유도로를 어두운 갈색으로 두어 폐쇄(빨강)와 구분한다
 - 검증(v1.26.0): AAR541 공항 NOTAM 문장 + 가상 배치로 헤드리스 Chrome 820×1180·1180×820 확인. 실제 인천 데이터: 활주로 길이가 OFP 값과 일치(16L/34R 3,999m = 13,123ft), AAR541 인천 NOTAM의 STAND 505·711 표시, 17개 공항 오프라인 저장 후 서버를 끄고 열림, 모든 탭 콘솔 오류 없음. 인천 서쪽 활주로(16R/34L) 이탈 유도로 P1~P11 등은 OSM에 이름이 없다(폐쇄 NOTAM은 표시하지 못한 목록에 남음). 원본 PDF·iPad 실기 확인은 아직
 
-## 인천 게이트·주기장 (v1.27.0, gate.js) — BRIEF 탭 Gate (Spot) 칸
+## 인천 게이트·주기장 (v1.28.0, gate.js) — BRIEF 탭 Gate (Spot) 칸
 - 자료: `../flight_No/data/gates.json` (저장소 flight_No의 `update-gates` 워크플로가 매시 17분에 저장). 출처는 인천국제공항공사 「항공기 운항 현황 상세 조회」(공공데이터포털 15140153, 이용허락 제한 없음), 키는 flight_No Secret `DATAGOKR_KEY`
 - **AeroDataBox 게이트는 넣지 않는다**: 약관상 받은 자료를 제3자에게 배포할 수 없어 공개 저장소에 둘 수 없음. 해외 공항 게이트는 직접 입력
 - 편 찾기: 편명(KAL084=KE084=KE84, AAR=OZ) + 인천 출발/도착 + OFP 시각과 10시간 이내에서 가장 가까운 편. 모두 기기 안에서 처리
@@ -147,6 +147,15 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공�
 - 입력 모드: 빈칸이 입력칸(글자 입력은 저장만 해서 포커스 유지, 선택·체크는 다시 그림, 같은 키 칸 두 곳은 같이 바뀜). 읽기 모드: 입력값 굵게, 빈칸은 주황 [ ]. 인쇄 시 입력칸 테두리 없이 값만
 - 탭 숫자: 누락 체크 n/8
 - 검증(v1.22.0, AAR541 축약 PDF·헤드리스 Chrome 1180×820·600×900): A359/HL7771, ETD 0225Z = 11:25 LT, 13:04, ETA 1529Z = 16:29 LT(UTC+1), PAX 0/0·27/28·283/283 = 310/311, FL320/FL400, SR 구간 AGAVO→IKEKA 0:24–0:30(0249–0255Z, 6분)·SEBLI→HCH 0:38–0:52(14분), 디스패치 TURB 6줄, 이륙 0610 입력 시 15:10 LT·ETA 1914Z = 20:14 LT·입력값 유지, Alert 2 + 고위험편 문장, 체크 → 탭 1/8, 같은 OFP 다시 열면 게이트·Alert·이름 유지, 야간 모드·인쇄·모든 탭 순회 콘솔 오류 없음. 전체 OFP 원본 PDF·iPad 실기 확인은 아직
+
+## BP 탭 (v1.27.0, bp.js · bp-view.js) — BRIEF 오른쪽
+- 용도: A350 Best Practice 정리(필수·허용·역할·KE 관행, 심사 전 셀프 체크). OFP 내용과 무관하게 항상 같은 내용을 보여준다
+- **내용은 저장소에 넣지 않는다(공개 저장소).** 회사 절차·보안 관련 내용이 들어 있다. 사용자가 정리 HTML 파일을 기기에서 고르면 IndexedDB(`ofp-bp`)에만 저장한다. `.gitignore`: `*Best_Practice*.html`. 커밋 메시지·PR·이 문서에도 내용을 옮겨 적지 않는다
+- 불러오기: BP 탭 버튼, 설정, 'PDF 열기'(.html). 새 파일을 불러오면 통째로 바뀐다
+- 읽는 구조: `section > h2(.n 번호) + ul.items > li[data-t=must|opt|role|ke]`, `#checks li(.q/.a)`, `.legend`, `footer`. 허용한 태그·클래스만 남기고 스크립트·이벤트·링크·스타일은 버린다. 파일 원문은 요약하지 않는다
+- 보기·답 가리기·체크는 `nf.bp`(모든 비행 공통). 체크는 질문 문구로 기억해 파일을 바꿔도 같은 질문이면 유지. 답을 가린 상태에서 체크하면 그 답이 보인다
+- 탭 숫자: 체크 n/전체, 불러오기 전에는 '없음'
+- 검증(간이 OFP, 헤드리스 Chrome 820·1180·390폭): 83개 항목 글자가 원본과 동일, 체크 18개, 필터, 새로고침 유지, 잘못된 파일 거절, 스크립트 제거, 지우기, 야간 모드, 모든 탭 콘솔 오류·외부 요청 없음. iPad 실기 확인은 아직
 
 ## 항로 대조 탭 (v1.5.x, route.js · route-view.js)
 - 비교 대상: OFP 상단 company route 문자열(`RKSI..NOPIK Y697 … DEBH2B EDDF` 형식) ↔ ATS FPL 15항
@@ -245,6 +254,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공�
 - `edto.js` / `edto-view.js` · `refile.js` / `refile-view.js`
 - `sr.js` / `sr-view.js` (SR)
 - `brief.js` / `brief-view.js` (BRIEF 합동 브리핑 대본)
+- `bp.js` / `bp-view.js` (BP — Best Practice)
 - `map.js` / `map-view.js` (지도) · `mapdata/` (배경 레이어 파일) · `tools/build-mapdata.mjs`
 - `acft.js`(A350 기번별 KE/OZ 기체 차이) · `regcheck.js`(등록기호 대조)
 - `airnames.js`(공항 이름표) · `tools/airnames-list.mjs`(검증 목록)
