@@ -498,20 +498,32 @@ export function parseSchedule(d, base) { // → groups | null(해석 불가)
   if (!d) return [];
   const toks = d.toUpperCase().replace(/\(NEXT DAY\)/g, ' ').replace(/,/g, ' ').replace(/\s+-\s+/g, '-')
     .replace(/\b([A-Z]{3}) ?(\d{1,2})-([A-Z]{3}) ?(\d{1,2})\b/g, 'R:$1:$2:$3:$4')
+    .replace(/(^|\s)(\d{1,2})-([A-Z]{3}) ?(\d{1,2})(?=\s|$)/g, (x, a, d1, mo, d2) => mo in MON ? `${a}r:${d1}:${mo}:${d2}` : x) // "30-DEC 03" = 이번 달 30일 ~ 12월 3일
+    .replace(/\b20\d{2} (?=([A-Z]{3})\b)/g, (x, mo) => mo in MON ? '' : x) // "2027 JAN" — 연도는 달 순서로 계산
     .split(/\s+/).filter(Boolean);
   const bd = new Date(base);
   let curMonth = bd.getUTCMonth();
   const groups = []; let g = { month: curMonth, days: [], wd: [], ranges: [] }; let lastRange = false, onMode = false;
-  const push = () => { if (g.ranges.length) groups.push(g); g = { month: curMonth, days: [], wd: [], ranges: [] }; };
+  // 시간 없이 날짜만 나온 묶음("08 14-17 2027 JAN 04-07 1530/2020"의 12월분)은 뒤에 나오는 시간을 같이 쓴다. 버리면 유효한 폐쇄를 '시간대 밖'으로 숨기게 된다
+  let pend = [];
+  const push = () => {
+    if (g.ranges.length) { groups.push(...pend.map(p => ({ ...p, ranges: g.ranges })), g); pend = []; }
+    else if (g.days.length || g.wd.length || g.dr) pend.push(g);
+    g = { month: curMonth, days: [], wd: [], ranges: [] };
+  };
   for (const t of toks) {
     let m;
     if ((m = /^R:([A-Z]{3}):(\d+):([A-Z]{3}):(\d+)$/.exec(t)) && m[1] in MON && m[3] in MON) {
       if (lastRange || g.days.length) push(); g.dr = [MON[m[1]], +m[2], MON[m[3]], +m[4]]; curMonth = MON[m[3]]; lastRange = false; continue;
     }
-    if (t in MON) { if (lastRange || g.days.length) push(); curMonth = MON[t]; g.month = curMonth; lastRange = false; continue; }
-    if (/^\d{1,2}$/.test(t) && +t >= 1 && +t <= 31) { if (lastRange) push(); g.days.push(+t); lastRange = false; continue; }
-    if ((m = /^(\d{1,2})-(\d{1,2})$/.exec(t)) && +m[2] <= 31) { if (lastRange) push(); for (let k = +m[1]; k <= +m[2]; k++) g.days.push(k); lastRange = false; continue; }
-    if ((m = /^(\d{4})-(\d{4})$/.exec(t))) { if (onMode) { push(); onMode = false; } g.ranges.push([+m[1].slice(0, 2) * 60 + +m[1].slice(2), +m[2].slice(0, 2) * 60 + +m[2].slice(2)]); lastRange = true; continue; }
+    if ((m = /^r:(\d+):([A-Z]{3}):(\d+)$/.exec(t))) {
+      if (lastRange || g.days.length || g.dr) push(); g.dr = [curMonth, +m[1], MON[m[2]], +m[3]]; curMonth = MON[m[2]]; lastRange = false; continue;
+    }
+    if (t in MON) { if (lastRange || g.days.length || g.dr) push(); curMonth = MON[t]; g.month = curMonth; lastRange = false; continue; }
+    if (/^\d{1,2}$/.test(t) && +t >= 1 && +t <= 31) { if (lastRange || g.dr) push(); g.days.push(+t); lastRange = false; continue; }
+    if ((m = /^(\d{1,2})-(\d{1,2})$/.exec(t)) && +m[2] <= 31) { if (lastRange || g.dr) push(); for (let k = +m[1]; k <= +m[2]; k++) g.days.push(k); lastRange = false; continue; }
+    // 1410-2030, 일본 NOTAM은 1410/2030
+    if ((m = /^((?:[01]\d|2[0-4])[0-5]\d)[-/]((?:[01]\d|2[0-4])[0-5]\d)$/.exec(t))) { if (onMode) { push(); onMode = false; } g.ranges.push([+m[1].slice(0, 2) * 60 + +m[1].slice(2), +m[2].slice(0, 2) * 60 + +m[2].slice(2)]); lastRange = true; continue; }
     if (t === 'ON' || t === 'EVERY') { onMode = true; continue; }
     if (t in WD) { if (lastRange && !onMode) push(); g.wd.push(WD[t]); if (!onMode) lastRange = false; continue; }
     if ((m = /^([A-Z]{3})-([A-Z]{3})$/.exec(t)) && m[1] in WD && m[2] in WD) {
@@ -522,6 +534,7 @@ export function parseSchedule(d, base) { // → groups | null(해석 불가)
     return null;
   }
   push();
+  if (pend.length) return null; // 시간이 끝까지 없는 날짜 — 추측하지 않는다
   return groups;
 }
 export function activeIn(n, ws, we) { // true / false / null(D항 해석불가)

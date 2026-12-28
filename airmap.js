@@ -19,7 +19,7 @@ export function parseSurface(E) {
   // 여러 단계·구역으로 나뉜 긴 공사 NOTAM은 문장 단위로 읽으면 시기를 놓친다 → 자동으로 칠하지 않는다
   const complex = /\bPHASE\b/.test(flat) || (flat.match(/\b\d{10}\b/g) || []).length > 2;
   if (complex) return { items: [], skipped: [], complex: true, mentions: true };
-  const HEAD = '(?:RWYS?|RUNWAYS?|TWYS?|TAXIWAYS?|(?:ACFT |AIRCRAFT )?(?:PARKING )?STANDS?|PRKG PSN)';
+  const HEAD = '(?:RWYS?|RUNWAYS?|TWYS?|TAXIWAYS?|(?:ACFT |AIRCRAFT )?(?:PARKING )?STANDS?|PRKG PSN|SPOTS?)';
   const sents = flat.split(/\.(?=\s|$|[A-Z])|;|(?=\b\d\. ?(?:TWY|RWY|ACFT STAND|STAND)\b)/)
     // 한 문장에 서술어가 여럿이면 나눈다: "TWY K LGT U/S, TWY N CLSD" · "TWY A CLSD AND TWY B CLSD"
     .flatMap(s => s.split(new RegExp(`(?<=\\b(?:U/S|CLSD|CLOSED|RELOCATED|UNSERVICEABLE|OPEN|AVBL|WIP|REMOVED))\\s*(?:,|AND|-)?\\s*(?=${HEAD}\\b)`)))
@@ -32,7 +32,7 @@ export function parseSurface(E) {
     const notes = [];
     if (/^\s*(?:TO|FOR)\s+(?:ALL\s+)?(?:LANDINGS?|LDG|TKOF|TAKE-?OFF|DEP|ARR|ACFT|AIRCRAFT|TFC|CODE)\b/.test(after) && !/^\s*TO ALL (?:TFC|ACFT|AIRCRAFT)\s*(?:$|DUE)/.test(after)) { level = 'limited'; }
     if (/\bWILL BE\s*$/.test(subj)) notes.push('예정 문구(WILL BE) — 적용 시기 확인');
-    if (/\bEXC(?:EPT|L)?\b/.test(s)) notes.push('예외 조건 있음');
+    if (/\bEXC(?:EPT|L)?\b/.test(flat)) notes.push('예외 조건 있음');
     if (/\b\d{4}\s?-\s?\d{4}\b|\bBTN \d{4}\b/.test(s)) notes.push('본문에 시각이 있음 — 시간 확인');
     // 구간 표현을 표식으로 바꾼다 (대상 이름 목록과 섞이지 않게)
     const segs = [];
@@ -41,22 +41,27 @@ export function parseSurface(E) {
       .replace(new RegExp(`\\b(?:(?:SEGMENT|SECTION|SEC|PORTION|PART)\\s+)?(?:BTN|BETWEEN)\\s+(${PT})\\s+(?:AND|-|TO)\\s+(${PT})(?![A-Z0-9])`, 'g'), (_, a, b) => mark({ t: 'btn', a: cleanPt(a), b: cleanPt(b) }))
       .replace(new RegExp(`\\b(?:(?:SEGMENT|SECTION|SEC|PORTION|PART)\\s+)?(?:FM|FROM)\\s+(${PT})\\s+(?:TO|TIL|UNTIL)\\s+(${PT})(?![A-Z0-9])`, 'g'), (_, a, b) => mark({ t: 'btn', a: cleanPt(a), b: cleanPt(b) }))
       .replace(new RegExp(`\\b(NORTH|SOUTH|EAST|WEST|[NSEW])\\s+OF\\s+(${PT})(?![A-Z0-9])`, 'g'), (_, d, p) => mark({ t: 'side', d: DIRS[d], of: cleanPt(p) }));
-    subj = segize(subj);
+    // 일본식 괄호 구간: "K(BTN B AND B6),C(INT OF E1)" — 정확한 구간으로 읽히지 않으면 원문을 남기고 점선으로
+    subj = segize(subj.replace(/\(([^()]*)\)/g, (_, x) => { const t = segize(x).trim(); return /^<\d+>$/.test(t) ? ` ${t} ` : mark({ t: 'text', txt: x.trim() }); }));
     const aSeg = /^\s*<(\d+)>/.exec(segize(after)); // "TWY A CLSD BTN B AND C"
-    const headRe = new RegExp(`\\b(RWYS?|RUNWAYS?|TWYS?|TAXIWAYS?|(?:ACFT |AIRCRAFT )?(?:PARKING )?STANDS?|PRKG PSN|PRKG STANDS?)\\s+(?:(?:NR|NO|NUMBER)S?\\.?\\s*)?`, 'g');
+    const headRe = new RegExp(`\\b(RWYS?|RUNWAYS?|TWYS?|TAXIWAYS?|(?:ACFT |AIRCRAFT )?(?:PARKING )?STANDS?|PRKG PSN|PRKG STANDS?|SPOTS?)\\s+(?:(?:NR|NO|NUMBER)S?\\.?\\s*)?`, 'g');
     const heads = [...subj.matchAll(headRe)];
     heads.forEach((h, hi) => {
       const kind = /^(RWY|RUNWAY)/.test(h[1]) ? 'rwy' : /^(TWY|TAXIWAY)/.test(h[1]) ? 'twy' : 'stand';
       const chunk = subj.slice(h.index + h[0].length, hi + 1 < heads.length ? heads[hi + 1].index : subj.length);
       const lead = subj.slice(Math.max(0, h.index - 24), h.index);
       if (/\b(?:VIA|ADJACENT TO|ALONG|ONTO|INTO|USE OF|FACING|CROSSING|NEAR|DUE TO|LGTS? (?:ON|OF)|ACCESS TO|ENTRY TO|EXIT TO|WIP ON)\s+$/.test(lead) && !/USE OF\s+$/.test(lead)) { skipped.push(`${h[1]} ${chunk.replace(/<\d+>/g, '').trim().slice(0, 24)}`); return; }
-      const re = new RegExp(`^\\s*(${kind === 'rwy' ? RW : kind === 'twy' ? T : ST})(?![A-Z0-9])(?:\\s*-\\s*(${kind === 'stand' ? '\\d{1,3}' : 'ZZZ'})(?![A-Z0-9]))?((?:\\s*<\\d+>)?)`);
+      const re = new RegExp(`^\\s*(${kind === 'rwy' ? RW : kind === 'twy' ? T : ST})(?![A-Z0-9])(?:\\s*(?:${kind === 'stand' ? '-|' : ''}\\bTHRU\\b)\\s*(${kind === 'rwy' ? 'ZZZ' : '[A-Z]{0,2}\\d{1,3}'})(?![A-Z0-9]))?((?:\\s*<\\d+>)?)`);
       let rest = chunk; const got = [];
       for (;;) {
         const m = re.exec(rest); if (!m || (kind === 'twy' && NOTREF.has(m[1]))) break;
         const sg = /<(\d+)>/.exec(m[3] || ''), seg = sg ? segs[+sg[1]] : null;
         const refs = [m[1].replace(/\s/g, '')];
-        if (m[2]) { const a = /^([A-Z]*)(\d+)$/.exec(refs[0]); if (a && +m[2] > +a[2] && +m[2] - +a[2] <= 60) for (let k = +a[2] + 1; k <= +m[2]; k++) refs.push(a[1] + String(k).padStart(a[2].length, '0')); }
+        if (m[2]) { // "A1 THRU A10", "STAND 101-105"
+          const a = /^([A-Z]*)(\d+)$/.exec(refs[0]), z = /^([A-Z]*)(\d+)$/.exec(m[2]);
+          if (a && (!z[1] || z[1] === a[1]) && +z[2] > +a[2] && +z[2] - +a[2] <= 60) for (let k = +a[2] + 1; k <= +z[2]; k++) refs.push(a[1] + String(k).padStart(a[2].length, '0'));
+          else skipped.push(m[0].trim()); // 범위를 펼치지 못함
+        }
         for (const ref of refs) got.push({ kind, ref, level, seg, partial: false, note: '', sent: s });
         rest = rest.slice(m[0].length);
         const sep = /^\s*(?:,\s*AND|,|AND|&|\+|\/|OR)\s*/.exec(rest); if (!sep) break;
@@ -73,7 +78,7 @@ export function parseSurface(E) {
     });
     for (const o of out) if (o.sent === s && notes.length) o.note = [...new Set(notes)].join(' · ');
   }
-  const mentions = VERB.test(flat) && /\b(?:RWYS?|RUNWAYS?|TWYS?|TAXIWAYS?|TLN|TAXILANES?|STANDS?|PRKG|APN|APRONS?|DE-?ICING PAD)\b/.test(flat);
+  const mentions = VERB.test(flat) && /\b(?:RWYS?|RUNWAYS?|TWYS?|TAXIWAYS?|TLN|TAXILANES?|STANDS?|SPOTS?|PRKG|APN|APRONS?|DE-?ICING PAD)\b/.test(flat);
   return { items: out, skipped, complex: false, mentions };
 }
 
@@ -111,6 +116,7 @@ function anchor(A, line, name) { // line 위에서 이름(유도로·시단·활
 }
 const runs = (lines, keep) => { const o = []; for (const l of lines) { let c = []; for (const p of l) { if (keep(p)) c.push(p); else { if (c.length > 1) o.push(c); c = []; } } if (c.length > 1) o.push(c); } return o; };
 function cut(A, els, seg) { // → 잘린 선들 | null(자르지 못함)
+  if (seg.t === 'text') return null;
   const lines = els.map(e => densify(e.p)), all = lines.flat();
   if (seg.t === 'btn') {
     const a = anchor(A, all, seg.a), b = anchor(A, all, seg.b); if (!a || !b) return null;
@@ -143,15 +149,16 @@ export function buildAirMap(R, icao, A) {
     const s = surfaceOf(n), base = { key: n.key, id: n.id, status: n.a.status };
     if (!s.items.length) { if (!n.coad && (s.mentions || /RUNWAY$|TAXIWAY|RAMP|APRON/.test(n.cat))) missed.push({ ...base, why: s.complex ? '단계별 공사 NOTAM' : s.mentions ? '문장을 자동으로 읽지 못함' : '폐쇄·제한 문구 없음', weak: !s.complex && !s.mentions }); continue; }
     const no = [];
+    const tq = (n.a.notes || []).some(x => /^D\) 시간표/.test(x)) ? '운용 시간(D항)을 해석하지 못함 — 시간대 확인 필요' : '';
     for (const it of s.items) {
       const els = A ? find(A, it.kind, it.ref) : [];
       const nm = `${{ rwy: 'RWY', twy: 'TWY', stand: 'STAND' }[it.kind]} ${it.ref}`;
       if (!els.length) { no.push(nm); continue; }
-      const d = { ...base, name: nm, kind: it.kind, ref: it.ref, level: it.level, partial: it.partial, note: it.note };
+      const d = { ...base, name: nm, kind: it.kind, ref: it.ref, level: it.level, partial: it.partial, note: [tq, it.note].filter(Boolean).join(' · ') };
       if (it.kind === 'stand') { draw.push({ ...d, pts: els.map(e => [e.x, e.y]) }); continue; }
       let lines = els.map(e => e.p);
       if (it.seg) {
-        const c = cut(A, els, it.seg), g = it.seg, tx = g.t === 'btn' ? `${g.a}~${g.b}` : `${g.of} ${{ N: '북', S: '남', E: '동', W: '서' }[g.d]}쪽`;
+        const c = cut(A, els, it.seg), g = it.seg, tx = g.t === 'text' ? g.txt : g.t === 'btn' ? `${g.a}~${g.b}` : `${g.of} ${{ N: '북', S: '남', E: '동', W: '서' }[g.d]}쪽`;
         if (c) { lines = c; d.note = [`${tx} 구간(지도에서 계산)`, d.note].filter(Boolean).join(' · '); }
         else { d.partial = true; d.note = [`${tx} 구간만 해당 — 지도에서 자르지 못해 전체를 점선으로 표시`, d.note].filter(Boolean).join(' · '); }
       }
