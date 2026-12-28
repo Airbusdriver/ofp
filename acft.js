@@ -31,6 +31,21 @@ const FCD_KEYS = new Set(['HL8521', 'HL8522', 'HL8597', 'HL8598', 'HL8746']);
 // 'NO GLIDESLOPE CAPTURE DURING APPROACH' TAB 표시 기체 (사용자 지정, v1.23.4)
 const TAB_NO_GS = new Set(['HL8521', 'HL8522', 'HL8597', 'HL8598', 'HL8746']);
 export const TAB_NO_GS_TEXT = 'NO GLIDESLOPE CAPTURE DURING APPROACH';
+// TAB 상세: FCOM DSC-22-FG-120 TEMPORARY ABNORMAL BEHAVIORS 원문 (사용자 제공 PDF, v1.26.2)
+const TAB_NO_GS_DETAIL = `<div class="tabsrc">FCOM · 22 - AFS - FLIGHT GUIDANCE · TEMPORARY ABNORMAL BEHAVIORS · DSC-22-FG-120 P 1–2/4 (KAL A350 FLEET, 09 APR 26)<br>Ident.: DSC-22-FG-120-00027659.0004001 / 03 APR 26 · Applicable to: HL8521, HL8522, HL8597, HL8598, HL8746</div>
+<h4>DESCRIPTION</h4>
+<p>During an ILS approach, the flight crew may observe that:</p>
+<ul><li>The Glideslope (G/S) deviations are not displayed on one or both PFDs.</li>
+<li>The Localizer (LOC) mode is captured, but the G/S mode remains armed and is not captured.</li></ul>
+<p>This scenario occurs due to specific internal failure of one or both MMR units.<br>In this case, <b>no ECAM or dispatch messages</b> are triggered to alert the flight crew.</p>
+<h4>OPERATIONAL RECOMMENDATION</h4>
+<h5>INITIAL/INTERMEDIATE/FINAL APPROACH</h5>
+<p>During the approach, the flight crew must check the display of the glideslope deviations. If the glideslope deviation is missing on <b>one PFD only</b>, the flight crew must <b>deselect the AP on the affected side</b>.</p>
+<p>If the glideslope deviations are missing on <b>both PFDs</b>, the flight crew <b>must not continue the approach</b> and revert to an alternative approach type.</p>
+<h5>GLIDE INTERCEPTION FROM ABOVE</h5>
+<p>The flight crew must pay attention in the case of glide interception from above. Before the start of the descent, they must ensure that the glideslope deviations (half diamond, if the deviation is not within the scale) are displayed. If the deviations are not displayed the aircraft will not intercept the glideslope, and the flight crew must react without delay.</p>
+<div class="tabko"><b>요점</b> · ILS 접근 중 PFD G/S deviation 표시 확인 — MMR 내부 고장 시 ECAM·dispatch 메시지 없음 · 한쪽 PFD만 없으면 그쪽 AP 해제 · 양쪽 모두 없으면 접근 중단, 다른 접근 방식으로 · 위에서 G/S 잡을 때는 강하 시작 전 deviation(범위 밖이면 반 다이아몬드) 표시 확인</div>`;
+
 export const ETOC_CONF = [['1', '1A+F', '18/12'], ['1', '1B+F', '18/16'], ['2', '2A', '18/18'], ['2', '2B', '18/20'], ['2', '2C', '18/23'], ['3', '3A', '18/26'], ['3', '3B', '18/28'], ['3', '3C', '18/30']];
 
 // reg: 등록부호(HLxxxx). fu: parseFuel 결과(OFP MTOW·MLDW·MZFW로 적용 WV 추정)
@@ -76,7 +91,7 @@ export function renderAcft(A) {
   h += A.rmp === 'V2' ? ch('hi', 'RMP <b>V2</b> DRAIMS', 'Digital Audio · RAD NAV → NAV 페이지 · Common Area SQWK') : ch('off', 'RMP V1', 'Analog Audio');
   h += A.fcd ? ch('hi', 'FCD keys <b>Yes</b>', 'Fan Cowl Doors(FCD) keys 장착 (GEN-IFIT-00025413.0002001)') : ch('off', 'FCD keys No', 'Fan Cowl Doors(FCD) keys 없음 (GEN-IFIT-00025413.0001001)');
   h += `</div>`;
-  if (A.tabNoGs) h += `<div class="actab-row"><span class="acl">TAB</span><span class="actab" title="${esc(A.reg)} 해당 TAB">${TAB_NO_GS_TEXT}</span></div>`;
+  if (A.tabNoGs) h += `<details class="actab-row"><summary><span class="acl">TAB</span><span class="actab" title="${esc(A.reg)} 해당 TAB — 눌러서 상세">${TAB_NO_GS_TEXT}</span><span class="tabmore o">▸ 상세 보기</span><span class="tabmore c">▾ 상세 닫기</span></summary><div class="tabdet">${TAB_NO_GS_DETAIL}</div></details>`;
 
   // 자세히
   let d = `<table class="actbl"><tr><th>WV</th><th>MTOW</th><th>MLW</th><th>MZFW</th><th>Max Taxi</th></tr>`;
