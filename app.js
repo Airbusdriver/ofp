@@ -25,7 +25,7 @@ import { parseBrief, CHECKLIST } from './brief.js';
 import { renderBrief, bindBrief } from './brief-view.js';
 import { renderSecy, secyNotams, secyDepLevel } from './secy-view.js';
 import { buildMap } from './map.js';
-import { airName } from './airnames.js';
+import { AIRNAMES, airName } from './airnames.js';
 import { acftInfo, renderAcft } from './acft.js';
 import { findGate, fetchGates, gateHtml, autoGate } from './gate.js';
 import { parseRegCheck, renderRegCheck } from './regcheck.js';
@@ -38,7 +38,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.29.0';
+const APP_VERSION = '1.30.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -312,7 +312,7 @@ function render() {
     <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg" id="grpAll" title="그룹 머리(FIR·공항)를 모두 접거나 펼칩니다"><button type="button" data-a="close"${state.q.trim() ? ' disabled' : ''}>모두 접기</button><button type="button" data-a="open"${state.q.trim() ? ' disabled' : ''}>모두 펼치기</button></div>`}
   </div>`;
-  h += isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr, gate: state.gate, gateSt: state.gateSt, gateReg: ofpReg() }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : state.tab === 'secy' ? `<div id="secy">${renderSecy(notams, ofp, state.bfF && state.bfF.alert)}</div><div class="grp">원문 · 해석<span class="ln"></span></div><div id="list">${renderList()}</div>` : `<div id="list">${renderList()}</div>`;
+  h += isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr, gate: state.gate, gateSt: state.gateSt, gateReg: ofpReg() }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : state.tab === 'alt' ? `${eraPanel(state.R)}<div id="list">${renderList()}</div>` : state.tab === 'secy' ? `<div id="secy">${renderSecy(notams, ofp, state.bfF && state.bfF.alert)}</div><div class="grp">원문 · 해석<span class="ln"></span></div><div id="list">${renderList()}</div>` : `<div id="list">${renderList()}</div>`;
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
   syncStickyTop(); updFirBar();
@@ -322,6 +322,7 @@ function render() {
   if (lst) { lst.onclick = grpToggle; lst.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('grp')) { e.preventDefault(); grpToggle(e); } }; }
 
   el.querySelector('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.tab = b.dataset.t; render(); };
+  const ep = el.querySelector('#erapanel'); if (ep) ep.onclick = e => { const c = e.target.closest('.erachip'); if (c && !c.disabled) goGroup(c.dataset.tab, c.dataset.g); };
   for (const box of el.querySelectorAll('#firfull, #firbar')) box.onclick = e => { const c = e.target.closest('.firchip'); if (c) goFir(c.dataset.fir); };
   if (isRf) { // FOB 입력: 판정 줄만 다시 그림 (입력 포커스 유지)
     const inp = el.querySelector('#rfFob');
@@ -487,6 +488,47 @@ function firBarHeight() { // 숨겨져 있어도 높이를 잰다
   const b = document.getElementById('firbar'); if (!b) return 0;
   const was = b.hidden; b.hidden = false; const h = b.offsetHeight; b.hidden = was; return h;
 }
+// REFILE·ERA 탭: 패키지 머리의 REFILE / n% ERA / ERA 목록을 한 번에 보여주는 칩 (OFP 순서). 누르면 그 공항 그룹으로 이동
+function eraPanel(R) {
+  const { ofp, notams, sections } = R;
+  const lists = [['REFILE', 'REFILE', '', ofp.refile || []], ['ERA', `${ofp.era3Pct || ''} ERA`.trim(), ofp.era3Pct || '', ofp.era3 || []], ['ERA', 'ERA', '', ofp.era || []]];
+  // 목록 줄이 없는 양식이면 섹션 머리 순서로
+  if (!lists.some(l => l[3].length)) for (const s of sections) if (s.type === 'REFILE' || s.type === 'ERA') {
+    const l = lists.find(x => x[0] === s.type && x[2] === (s.pct || '')); if (l && !l[3].includes(s.icao)) l[3].push(s.icao);
+  }
+  const rows = lists.filter(l => l[3].length);
+  if (!rows.length) return '';
+  const cnt = arr => ({ rel: arr.filter(n => n.a.status === 'relevant').length, rev: arr.filter(n => n.a.status === 'review').length, exc: arr.filter(n => n.a.status === 'excluded').length });
+  const chip = (type, lbl, pct, icao) => {
+    const sec = sections.find(s => s.type === type && s.icao === icao && (s.pct || '') === pct);
+    let mine = notams.filter(n => n.sect === type && n.sectIcao === icao && (n.sectPct || '') === pct);
+    let tab = 'alt', g = `${type}|${icao}`, refTxt = '';
+    if (!mine.length && sec && /SEE THE SAME AIRPORT/.test(sec.note || '')) { // 다른 패키지(출발·도착·교체 또는 3% ERA)에 같은 공항이 있음
+      const other = ['DEP', 'DEST', 'ALTN', 'REFILE', 'ERA'].map(t => notams.filter(n => n.sect === t && n.sectIcao === icao && !(n.sect === type && (n.sectPct || '') === pct))).find(a => a.length);
+      if (other) { mine = other; const t = other[0].sect; g = `${t}|${icao}`; tab = ['DEP', 'DEST', 'ALTN'].includes(t) ? 'airport' : 'alt'; refTxt = t === 'ERA' && other[0].sectPct ? `${other[0].sectPct} ERA` : sectKo(t); }
+    }
+    const c = cnt(mine), live = c.rel + c.rev;
+    if (!live && c.exc) tab = 'excluded';
+    const an = airName(icao), nm = an ? (AIRNAMES[icao]?.koCity || an.ko) : (sec ? sec.name.split(',')[0] : '');
+    const tip = `${lbl} ${icao}${an ? ` · ${an.ko}` : sec ? ` · ${sec.name}` : ''} · 관련 ${c.rel} · 검토 ${c.rev} · 제외 ${c.exc}${refTxt ? ` · ${refTxt} 그룹에 수록` : ''}${sec ? '' : ' · NOTAM 섹션 없음'}`;
+    return `<button type="button" class="chip erachip${live ? '' : ' dim'}" data-tab="${tab}" data-g="${esc(g)}"${mine.length ? '' : ' disabled'} title="${esc(tip)}">
+      <b>${esc(icao)}</b>${an?.iata ? ` <span class="ft">${esc(an.iata)}</span>` : ''}${nm ? ` <span class="ern">${esc(nm)}</span>` : ''}${refTxt ? ` <span class="ft">→${esc(refTxt)}</span>` : ''}
+      <span class="fcn ${c.rel ? 'r' : c.rev ? 'v' : ''}">${live}${c.exc ? `<small>+${c.exc}</small>` : ''}</span></button>`;
+  };
+  return `<div class="panel erapanel noprint" id="erapanel">
+    <div class="erahd"><b>REFILE · ERA 목록</b> <span class="note">${rows.map(r => `${esc(r[1])} ${r[3].length}곳`).join(' · ')} · 숫자 = 관련+검토(+제외)</span></div>
+    ${rows.map(r => `<div class="erarow"><span class="eralbl">${esc(r[1])}</span>${r[3].map(ic => chip(r[0], r[1], r[2], ic)).join('')}</div>`).join('')}
+  </div>`;
+}
+function goGroup(tab, g) {
+  if (state.tab !== tab) { state.tab = tab; render(); }
+  let el = document.querySelector(`#list .grp[data-g="${CSS.escape(`${tab}|${g}`)}"]`);
+  if (!el && state.q) { state.q = ''; render(); el = document.querySelector(`#list .grp[data-g="${CSS.escape(`${tab}|${g}`)}"]`); }
+  if (el && el.classList.contains('closed')) { state.grpClosed.delete(el.dataset.g); refreshList(); el = document.querySelector(`#list .grp[data-g="${CSS.escape(`${tab}|${g}`)}"]`); }
+  if (!el) return;
+  const hd = document.querySelector('header'), off = (hd ? hd.offsetHeight : 0) + firBarHeight() + 8;
+  scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - off), behavior: 'smooth' });
+}
 function findFirGroup(k) { return [...document.querySelectorAll('#list .grp[data-fir]')].find(g => g.dataset.fir === k); }
 function scrollToFir(g, k) {
   const hd = document.querySelector('header');
@@ -558,7 +600,7 @@ function renderList() {
     // 그룹 머리를 누르면 접고 펼친다(탭마다 따로 기억). 검색 중에는 결과가 가려지지 않도록 모두 펼쳐 보이고, 인쇄할 때도 모두 펼친다
     const gkey = `${state.tab}|${k}`, searching = !!state.q.trim();
     const closed = !state.printAll && !searching && state.grpClosed.has(gkey);
-    h += `<div class="grp${closed ? ' closed' : ''}${searching ? ' dis' : ''}" data-g="${esc(gkey)}" role="button" tabindex="0" aria-expanded="${closed ? 'false' : 'true'}" title="${searching ? '검색 중에는 접을 수 없습니다' : closed ? '펼치기' : '접기'}"${sect === 'FIR' ? ` data-fir="${esc(icao)}"` : ''}><span class="gchev" aria-hidden="true">▾</span><span class="gt">${sect === 'FIR' ? 'FIR' : sectKo(sect)} ${esc(icao)} <span style="font-weight:400">${esc(n0.sectName || '')}${win}</span></span><span class="ln"></span><span class="gcnt">${arr.length}</span></div>`;
+    h += `<div class="grp${closed ? ' closed' : ''}${searching ? ' dis' : ''}" data-g="${esc(gkey)}" role="button" tabindex="0" aria-expanded="${closed ? 'false' : 'true'}" title="${searching ? '검색 중에는 접을 수 없습니다' : closed ? '펼치기' : '접기'}"${sect === 'FIR' ? ` data-fir="${esc(icao)}"` : ''}><span class="gchev" aria-hidden="true">▾</span><span class="gt">${sect === 'FIR' ? 'FIR' : sect === 'ERA' && n0.sectPct ? `${esc(n0.sectPct)} ERA` : sectKo(sect)} ${esc(icao)} <span style="font-weight:400">${esc(n0.sectName || '')}${win}</span></span><span class="ln"></span><span class="gcnt">${arr.length}</span></div>`;
     if (closed) continue;
     const compactDefault = state.tab === 'excluded' || (state.tab === 'alt' && n0.sect === 'ERA') || (state.tab === 'all' && n0.a.status === 'excluded');
     for (const n of arr) h += card(n, compactDefault);
