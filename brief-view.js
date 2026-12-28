@@ -6,7 +6,7 @@ import { fmtZ } from './core.js';
 import { classifyTaf } from './wx.js';
 import { SR_LIMIT } from './sr.js';
 import { ALERT_LEVELS, CHECKLIST, cruiseInfo } from './brief.js';
-import { autoGate, gateHtml } from './gate.js';
+import { pickGate, gateHtml } from './gate.js';
 
 const MIN = 60000;
 const HM = m => m == null ? '—' : `${Math.floor(m / 60)}:${String(Math.round(m) % 60).padStart(2, '0')}`;
@@ -29,10 +29,12 @@ export function renderBrief(D, f, g, mode) {
     if (read) return v ? `<b class="bf-v">${esc(v)}</b>` : `<span class="bf-blank">[ ${esc(ph)} ]</span>`;
     return `<input class="bf-in" data-k="${pre}.${k}" value="${esc(v)}" placeholder="${esc(ph)}" style="width:${w + 2}ch" autocomplete="off">`;
   };
-  // 게이트 칸: 직접 입력한 값 우선, 없으면 인천 자료의 출발 게이트
-  const ag = f.gate ? '' : autoGate(gate);
-  const gateFld = () => !ag ? fld('gate', '게이트', 6) : read ? `<b class="bf-o">${esc(ag)}</b>`
-    : `<input class="bf-in bf-o" data-k="f.gate" data-auto="1" value="${esc(ag)}" placeholder="게이트" style="width:8ch" autocomplete="off">`;
+  // 게이트 칸: 인천공항 자료 우선, 직접 입력하면 그 값 (gate.js pickGate)
+  const gp = pickGate(gate, f);
+  const gInp = (k, ph, val, man) => read ? (val ? `<b class="${man ? 'bf-v' : 'bf-o'}">${esc(val)}</b>` : `<span class="bf-blank">[ ${esc(ph)} ]</span>`)
+    : `<input class="bf-in${val && !man ? ' bf-o' : ''}" data-k="f.${k}" value="${esc(val)}" placeholder="${esc(ph)}" style="width:8ch" autocomplete="off" autocapitalize="characters">`;
+  const depArr = gate?.dir === 'A'; // 인천 도착편: 출발 게이트(해외)는 자료에 없어 입력값만
+  const gateFld = () => depArr ? gInp('gate', '게이트', f.gate || '', true) : gInp('gate', '게이트', gp.val, gp.man);
   const sel = (k, opts, ph) => {
     const v = f[k] ?? '';
     if (read) return v ? `<b class="bf-v">${esc(v)}</b>` : `<span class="bf-blank">[ ${esc(ph)} ]</span>`;
@@ -65,7 +67,7 @@ export function renderBrief(D, f, g, mode) {
     <tr><th>기재</th><td>${ofpV(esc(B.acType || ''))} / ${ofpV(esc(reg || ''))}</td></tr>
     <tr><th>STD</th><td>${ofpV(Z(etd) + 'Z')}${depLT ? ` = <b class="bf-o">${depLT} LT</b>` : ''} ${read ? '' : ` <span class="note">출발지 시차</span> ${fld('depOff', /^RK/.test(ofp.dep || '') ? '+9' : '예: +9, -5', 6)}`}${depOff != null ? ` <span class="note">${offTxt(depOff)}</span>` : read ? ' <span class="bf-blank">[ 출발지 시차 ]</span>' : ''}</td></tr>
     <tr><th>비행시간 / STA</th><td>${ofpV(HM(ft))} / ${ofpV(Z(eta) + 'Z')}${arrLT ? ` = <b class="bf-o">${arrLT} LT</b> <span class="note">${offTxt(destOff)}${B.destOff != null && !(f.destOff) ? ' (OFP HRS UTC)' : ''}</span>` : ` <span class="note">도착지 시차</span> ${fld('destOff', '예: +9', 6)}`}${arrLT ? `, ${dateKo(eta, destOff)} 도착` : ''}</td></tr>
-    <tr><th>Gate (Spot)</th><td>${gateFld()}<div id="gateInfo">${gateHtml(gate, gateReg, gateSt)}</div></td></tr>
+    <tr><th>Gate (Spot)</th><td>${depArr ? '<span class="note">출발 게이트</span> ' : ''}${gateFld()}${depArr ? ` <span class="note">인천 도착 주기장</span> ${gInp('gateArr', 'SPOT', gp.val, gp.man)}` : ''}<div id="gateInfo">${gateHtml(gate, f, gateReg, gateSt)}</div></td></tr>
     <tr><th>PAX <span class="note">예약/좌석</span></th><td>${pax ? pax.cls.map(c => `${esc(clsKo[c.c] || c.c)} <b class="bf-o${c.n > c.cap ? ' bf-over' : ''}">${c.n}/${c.cap}</b>`).join(' · ') + ` · 합계 <b class="bf-o">${pax.total}/${pax.cls.reduce((a, c) => a + c.cap, 0)}</b>` : ofpV(null)}</td></tr>
   </tbody></table></div>`;
 
@@ -173,12 +175,14 @@ export function bindBrief(root, f, g, hooks) {
   root.addEventListener('input', e => {
     const t = e.target; if (!t.matches('input.bf-in[type="text"], input.bf-in:not([type])')) return;
     put(t.dataset.k, t.value);
+    if (/^f\.gate(Arr)?$/.test(t.dataset.k)) hooks.gateTyped(t.dataset.k.slice(2)); // 위치·정보줄을 바로 바꾼다
     for (const o of root.querySelectorAll(`input.bf-in[data-k="${t.dataset.k}"]`)) if (o !== t) o.value = t.value; // 같은 값(게이트 등) 칸이 두 곳이면 같이 바꿈
   });
   root.addEventListener('change', e => {
     const t = e.target; if (!t.classList.contains('bf-in')) return;
     if (t.type === 'checkbox') { put(t.dataset.k, t.checked); if (t.dataset.k === 'f.risk') hooks.rerender(); return; }
     if (t.tagName === 'SELECT') { put(t.dataset.k, t.value); hooks.rerender(); return; }
+    if (/^f\.gate(Arr)?$/.test(t.dataset.k)) hooks.gateDone(); // 지우고 나가면 자료 값으로 다시 채운다
     if (/^f\.(depOff|destOff)$/.test(t.dataset.k)) hooks.rerender(); // 시차를 바꾸면 현지시각 다시 계산
   });
   root.addEventListener('click', e => { if (e.target.id === 'gateRef') hooks.gate(); });
