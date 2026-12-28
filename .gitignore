@@ -6,6 +6,9 @@ samples/
 local/
 to-translate.json
 *_ko.json
+# 회사 MEL·CDL 원문이 담긴 데이터 파일
+*_mel.json
+*_cdl.json
 
 # 기타
 .DS_Store
