@@ -10,6 +10,7 @@ import { findInitClimb, SEOUL_INIT_CLIMB_SRC } from './depclimb.js';
 import { renderInit } from './init-view.js';
 import { parseMel } from './mel.js';
 import { renderMel } from './mel-view.js';
+import { melStore, isManualFile, label as melLabel } from './meldb.js';
 import { parseWx } from './wx.js';
 import { renderWx } from './wx-view.js';
 import { parseEdto } from './edto.js';
@@ -31,7 +32,7 @@ import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.24.2';
+const APP_VERSION = '1.25.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -295,7 +296,7 @@ function render() {
     <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg" id="grpAll" title="그룹 머리(FIR·공항)를 모두 접거나 펼칩니다"><button type="button" data-a="close"${state.q.trim() ? ' disabled' : ''}>모두 접기</button><button type="button" data-a="open"${state.q.trim() ? ' disabled' : ''}>모두 펼치기</button></div>`}
   </div>`;
-  h += isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel)}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
+  h += isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : `<div id="list">${renderList()}</div>`;
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
   syncStickyTop(); updFirBar();
@@ -321,6 +322,7 @@ function render() {
   }
   if (isBf && state.bf) bindBrief(el.querySelector('#brief'), state.bfF, briefG(), briefHooks(ofp));
   if (isMap && state.mapM) bindMap(el.querySelector('#map'), state.mapM, state.map, mapHooks()).catch(e => console.error('지도 오류', e));
+  for (const b of el.querySelectorAll('.mel-import')) b.onclick = () => $('#trFile').click();
   if (isRc) return;
   el.querySelector('#view').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.view = b.dataset.v; store.set('nf.view', state.view); render(); };
   const q = el.querySelector('#q');
@@ -556,16 +558,30 @@ function literalBlock(n) {
 function refreshListKeepScroll() { const y = scrollY; refreshList(); scrollTo(0, y); }
 
 /* ---------- 번역 파일 ---------- */
-async function importTranslations(files) {
-  const msgs = [];
+async function importTranslations(files) { // 번역 파일과 MEL·CDL 데이터 파일을 함께 받는다
+  const msgs = []; let melIn = false;
   for (const f of files) {
-    try { const r = trStore.importText(await f.text()); msgs.push(`${f.name}: ${r.added}건 불러옴${r.flight ? ` (${r.flight})` : ''}`); }
-    catch (e) { msgs.push(`${f.name}: ${e.message}`); }
+    try {
+      const text = await f.text();
+      if (isManualFile(text)) { msgs.push(`${f.name}: ${await melStore.import(JSON.parse(text))}`); melIn = true; continue; }
+      const r = trStore.importText(text); msgs.push(`${f.name}: ${r.added}건 불러옴${r.flight ? ` (${r.flight})` : ''}`);
+    } catch (e) { msgs.push(`${f.name}: ${e.message}`); }
   }
   alert(msgs.join('\n'));
-  if (state.R) refreshListKeepScroll();
+  if (state.R) { if (melIn && state.tab === 'mel') { const y = scrollY; render(); scrollTo(0, y); } else if (document.getElementById('list')) refreshListKeepScroll(); }
+  melInfo();
   const c = $('#trCount'); if (c) c.textContent = `저장된 번역 ${trStore.count()}건`;
 }
+
+/* ---------- MEL·CDL 데이터 ---------- */
+function melInfo() { const d = melStore.data; $('#melInfo').innerHTML = ['mel', 'cdl'].map(k => `${k.toUpperCase()}: ${d[k] ? esc(melLabel(d[k])) : '없음'}`).join('<br>'); }
+melStore.load().then(() => { melInfo(); if (state.R && state.tab === 'mel') render(); });
+$('#sImportMel').onclick = () => $('#trFile').click();
+$('#sClearMel').onclick = async () => {
+  if (!(melStore.data.mel || melStore.data.cdl) || !confirm('이 기기에 저장된 MEL·CDL 데이터를 지울까요?')) return;
+  try { await melStore.clear(); } catch (e) { alert(`지우지 못했습니다: ${e.message || e}`); }
+  melInfo(); if (state.R && state.tab === 'mel') render();
+};
 
 /* ---------- 설정 ---------- */
 const dlg = $('#dlg');
