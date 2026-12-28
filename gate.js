@@ -2,6 +2,7 @@
 // 데이터: ../flight_No/data/gates.json (같은 주소의 정적 파일. GitHub Actions가 인천국제공항공사 공공데이터를 1시간마다 저장)
 // 파일을 내려받기만 한다. 편명 등 OFP 값은 요청에 넣지 않고, 편 찾기는 기기 안에서 한다.
 import { esc } from './interp.js';
+import { gateMapHtml } from './gatemap.js';
 
 export const GATE_URL = '../flight_No/data/gates.json';
 const H = 3600000, NEAR = 10 * H; // 같은 편명이라도 OFP 시각과 10시간 넘게 차이 나면 다른 날 편으로 본다
@@ -58,5 +59,6 @@ export function gateHtml(g, reg, st) {
   const gen = g.gen ? `${+g.gen.slice(5, 7)}/${+g.gen.slice(8, 10)} ${g.gen.slice(11, 16)} KST 자료` : '';
   const old = g.gen && Date.now() - Date.parse(g.gen) > 3 * H;
   h += `<div class="note">${gen}${old ? ' <b class="bf-over">3시간 넘게 지난 자료</b>' : ''}${gen ? ' · ' : ''}${st === 'load' ? '받는 중…' : st === 'fail' ? '새로 받지 못함 · ' : ''}${st === 'load' ? '' : '<button type="button" id="gateRef" class="mini noprint">새로 받기</button>'} <span>출처 인천국제공항공사</span></div>`;
+  if (x && (x.s || x.g) && x.tm === 'P03') h += gateMapHtml(x.s, x.g);
   return h;
 }
