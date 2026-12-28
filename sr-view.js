@@ -1,19 +1,22 @@
 // sr-view.js — "SR" 탭 화면: SR(Shear Rate) 기준 이상 구간과 최대 SR 지점
 import { esc } from './interp.js';
 import { SR_LIMIT } from './sr.js';
+import { renderCharts } from './charts-view.js';
 
 const Z = t => { if (t == null || !isFinite(t)) return '----'; const d = new Date(t); return `${String(d.getUTCHours()).padStart(2, '0')}${String(d.getUTCMinutes()).padStart(2, '0')}`; };
 const HM = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 const lvl = l => l.fl != null ? `FL${String(l.fl).padStart(3, '0')}` : esc(l.phase || '');
 const srCls = v => v == null ? '' : v >= SR_LIMIT ? ' sr-hi' : '';
 
-export function renderSr(S, ctx) {
+export function renderSr(S, ctx, ch) {
   if (!S || !S.ok) return (S?.warnings?.length ? S.warnings : ['SR 값을 찾지 못했습니다.']).map(w => `<div class="warn">${esc(w)}</div>`).join('');
   const eto = cum => ctx?.eto ? Z(ctx.eto(cum)) : '----';
   let h = S.warnings.map(w => `<div class="warn">${esc(w)}</div>`).join('');
   const n = S.segs.length;
   h += `<div class="rc-sum ${n ? 'chk' : 'ok'}">${n ? `SR ${SR_LIMIT} 이상 ${n}구간` : `SR ${SR_LIMIT} 이상 구간 없음`} · 최대 SR ${S.max}
     <span class="note">ETO는 ${ctx?.etd != null ? `ETD ${Z(ctx.etd)}Z` : 'ETD'} 기준</span></div>`;
+
+  h += renderCharts(ch, S, eto);
 
   // 최대 SR 지점
   h += `<div class="grp">최대 SR <span class="ln"></span></div><div class="panel"><table class="rc-t sr-t"><thead><tr>
@@ -41,6 +44,6 @@ export function renderSr(S, ctx) {
   for (const l of S.legs) h += `<tr${l.sr != null && l.sr >= SR_LIMIT ? ' class="st-chk"' : ''}><td><span class="note">${esc(l.from || '출발')} →</span> ${esc(l.to)}</td>
     <td class="sr-v${srCls(l.sr)}">${l.sr ?? '··'}</td><td>${lvl(l)}</td><td class="sr-w">${esc(l.wind)}</td><td>${HM(l.cum)}</td><td>${eto(l.cum)}Z</td></tr>`;
   h += `</tbody></table></details>`;
-  h += `<p class="note">SR(Shear Rate)은 OFP navlog의 SR 열 값입니다. navlog 각 줄의 값은 '이전 지점 → 해당 지점' 구간 값이며, 상승·강하 구간(..)은 OFP에 값이 없습니다. 실제 난기류 판단은 SIGWX·TURB 차트와 기상 정보로 확인하세요.</p>`;
+  h += `<p class="note">SR(Shear Rate)은 OFP navlog의 SR 열 값입니다. navlog 각 줄의 값은 '이전 지점 → 해당 지점' 구간 값이며, 상승·강하 구간(..)은 OFP에 값이 없습니다. 차트 판독은 그림의 색과 선을 자동으로 읽은 참고값이며 작은 조각은 빠질 수 있습니다. 실제 난기류 판단은 SIGWX·TURB 차트 원본과 기상 정보로 확인하세요.</p>`;
   return h;
 }
