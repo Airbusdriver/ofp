@@ -10,6 +10,10 @@ import { fileURLToPath } from 'url';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'airports');
 export const query = ic => `[out:json][timeout:120];area["icao"="${ic}"]->.a;(way(area.a)["aeroway"~"^(runway|taxiway|taxilane|apron|terminal|parking_position)$"];relation(area.a)["aeroway"~"^(apron|terminal)$"];node(area.a)["aeroway"="parking_position"];);out geom;`;
 
+// OSM 위치가 틀린 것으로 확인된 주기장은 넣지 않는다 (엉뚱한 곳에 칠하느니 '표시하지 못한 NOTAM'에 남긴다). OSM이 고쳐지면 지운다
+// RKSI 208~215: 제2터미널 서쪽 끝 게이트인데 OSM에는 1.7km가량 떨어진 곳에 있음 (2026-12-28 확인)
+const DROP_STAND = { RKSI: ['208', '209', '210', '211', '212', '213', '214', '215'] };
+
 export function convert(icao, j) {
   const el = j.elements || [], all = [];
   for (const e of el) { if (e.type === 'node') all.push([e.lat, e.lon]); for (const g of e.geometry || []) if (g) all.push([g.lat, g.lon]); }
@@ -26,7 +30,7 @@ export function convert(icao, j) {
     const t = e.tags || {}, a = t.aeroway, ref = (t.ref || '').trim();
     if (e.type === 'relation') { for (const m of e.members || []) if (m.role !== 'inner' && m.geometry?.length > 2) (a === 'terminal' ? out.bld : out.apron).push(enc(m.geometry.filter(Boolean))); continue; }
     if (a === 'parking_position') {
-      if (!ref || seen.has(ref)) continue; seen.add(ref);
+      if (!ref || seen.has(ref) || DROP_STAND[icao]?.includes(ref)) continue; seen.add(ref);
       const g = e.type === 'node' ? e : e.geometry[e.geometry.length - 1]; out.stand.push({ ref, p: xy(g) }); continue;
     }
     if (e.type !== 'way' || !e.geometry) continue;
