@@ -21,6 +21,7 @@ export function renderCharts(ch, S, eto) {
   const o = chartOver(ch); if (!o) return `<div class="warn">navlog 좌표를 읽지 못해 차트를 항로에 맞출 수 없습니다.</div>${figs(ch, null)}`;
   const { track } = ch, s = track.s, T = track.total;
   const rng = r => `${esc(posName(track, r.i0))} → ${esc(posName(track, r.i1))}`, zt = r => `${eto(s[r.i0].min)}–${eto(s[r.i1].min)}Z`;
+  const hm = m => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`, el = r => `${hm(s[r.i0].min)}–${hm(s[r.i1].min)}`; // 이륙 후 경과(navlog 누적시간)
   const nm = r => Math.round(s[r.i1].d - s[r.i0].d);
   const flAt = r => { const f = [...new Set(track.pts.slice(s[r.i0].leg, s[r.i1].leg + 1).map(p => p.fl).filter(v => v != null))]; return f.length ? f.map(FL).join('→') : '상승·강하'; };
   const windMax = r => { let b = null; for (const p of track.pts.slice(s[r.i0].leg, s[r.i1].leg + 1)) { const m = /^(\d{2})(\d{3})/.exec(p.wind || ''); if (m && (!b || +m[2] > b.k)) b = { k: +m[2], d: +m[1] * 10 }; } return b ? `${String(b.d).padStart(3, '0')}°/${b.k}kt` : '—'; };
@@ -34,9 +35,9 @@ export function renderCharts(ch, S, eto) {
   if (!o.hasAsc && !o.hasCross) h += `<div class="panel note">판독된 차트가 없어 겹침을 계산할 수 없습니다.</div>`;
   else if (!o.segs.length) h += `<div class="rc-sum ok">겹치는 구간 없음</div>`;
   for (const r of o.segs) h += `<div class="panel ov-card ov-${r.n}">
-    <div class="ov-h"><span class="ov-b">${r.n === 3 ? '3종 중첩 포함' : '2종 중첩'}</span><b class="sr-pt">${rng(r)}</b><b class="ov-z">${zt(r)}</b></div>
+    <div class="ov-h"><span class="ov-b">${r.n === 3 ? '3종 중첩 포함' : '2종 중첩'}</span><b class="sr-pt">${rng(r)}</b><span class="ov-z"><span><small>이륙 후</small><b>${el(r)}</b></span><span><small>ETO</small><b>${zt(r)}</b></span></span></div>
     <div class="ov-f">${r.sr ? `<span class="ov-c c-sr">SR 최대 ${r.sr}</span>` : ''}${r.asc ? `<span class="ov-c c-a${r.asc}">난류 ${ASC_KO[r.asc]}</span>` : ''}${r.vws ? `<span class="ov-c c-vw">VWS ${vTxt(r.vws, r.amb)}</span>` : ''}
-    <span class="note">${flAt(r)} · ${r.nm}NM · ${Math.max(1, Math.round(s[r.i1].min - s[r.i0].min))}분 · 최대풍 ${windMax(r)}</span></div>${r.tri.length ? `<div class="ov-3t">3종이 모두 겹치는 곳: ${r.tri.map(q => `<b>${rng(q)}</b> ${zt(q)}`).join(' · ')}</div>` : ''}</div>`;
+    <span class="note">${flAt(r)} · ${r.nm}NM · ${Math.max(1, Math.round(s[r.i1].min - s[r.i0].min))}분 · 최대풍 ${windMax(r)}</span></div>${r.tri.length ? `<div class="ov-3t">3종이 모두 겹치는 곳: ${r.tri.map(q => `<b>${rng(q)}</b> 이륙 후 ${el(q)} · ETO ${zt(q)}`).join(' · ')}</div>` : ''}</div>`;
 
   // 2) 항로 띠
   const bar = (r, c, t = '') => `<i class="${c}" style="left:${pc(s[r.i0].d / T)};width:${pc((s[r.i1].d - s[r.i0].d) / T)}" title="${esc(t)}"></i>`;
@@ -53,13 +54,13 @@ export function renderCharts(ch, S, eto) {
   // 3) 상세
   if (o.hasAsc) {
     h += `<div class="grp">난류 지도(ASC, FL180~450) 항로 통과 구간 <span class="ln"></span></div><div class="panel">`;
-    h += o.ascRuns.length ? `<table class="rc-t sr-t"><thead><tr><th>강도</th><th>구간</th><th>ETO</th><th>거리</th><th>고도</th></tr></thead><tbody>${o.ascRuns.map(r => `<tr${o.segs.some(g => g.i0 <= r.i1 && g.i1 >= r.i0) ? ' class="st-chk"' : ''}><td><span class="ov-c c-a${r.v}">${ASC_KO[r.v]}</span></td><td class="sr-pt">${rng(r)}</td><td>${zt(r)}</td><td>${nm(r)}NM</td><td>${flAt(r)}</td></tr>`).join('')}</tbody></table>` : '항로 위에 난류 표시 없음';
+    h += o.ascRuns.length ? `<table class="rc-t sr-t"><thead><tr><th>강도</th><th>구간</th><th>이륙 후</th><th>ETO</th><th>거리</th><th>고도</th></tr></thead><tbody>${o.ascRuns.map(r => `<tr${o.segs.some(g => g.i0 <= r.i1 && g.i1 >= r.i0) ? ' class="st-chk"' : ''}><td><span class="ov-c c-a${r.v}">${ASC_KO[r.v]}</span></td><td class="sr-pt">${rng(r)}</td><td>${el(r)}</td><td>${zt(r)}</td><td>${nm(r)}NM</td><td>${flAt(r)}</td></tr>`).join('')}</tbody></table>` : '항로 위에 난류 표시 없음';
     h += `<p class="note">FL180~450 전체를 합친 예상도(위경도 2° 칸)라 순항고도의 난류라는 뜻은 아닙니다.</p></div>`;
   }
   const X = ch.cross.filter(x => x.r.ok);
   if (X.length) {
     h += `<div class="grp">수직 단면도 — VWS(6 이상) <span class="ln"></span></div><div class="panel">`;
-    h += o.vwsRuns.length ? `<table class="rc-t sr-t"><thead><tr><th>비행고도 VWS</th><th>구간</th><th>ETO</th><th>거리</th></tr></thead><tbody>${o.vwsRuns.map(r => `<tr${o.segs.some(g => g.i0 <= r.i1 && g.i1 >= r.i0) ? ' class="st-chk"' : ''}><td><span class="ov-c c-vw">${vTxt(r.v, o.amb[r.i0])}</span></td><td class="sr-pt">${rng(r)}</td><td>${zt(r)}</td><td>${nm(r)}NM</td></tr>`).join('')}</tbody></table>` : `<b>비행고도(±500ft)에는 VWS 6 이상 없음</b>`;
+    h += o.vwsRuns.length ? `<table class="rc-t sr-t"><thead><tr><th>비행고도 VWS</th><th>구간</th><th>이륙 후</th><th>ETO</th><th>거리</th></tr></thead><tbody>${o.vwsRuns.map(r => `<tr${o.segs.some(g => g.i0 <= r.i1 && g.i1 >= r.i0) ? ' class="st-chk"' : ''}><td><span class="ov-c c-vw">${vTxt(r.v, o.amb[r.i0])}</span></td><td class="sr-pt">${rng(r)}</td><td>${el(r)}</td><td>${zt(r)}</td><td>${nm(r)}NM</td></tr>`).join('')}</tbody></table>` : `<b>비행고도(±500ft)에는 VWS 6 이상 없음</b>`;
     const zs = X.flatMap(x => x.r.zones); const ix = d => { let b = 0; s.forEach((q, i) => { if (Math.abs(q.d - d) < Math.abs(s[b].d - d)) b = i; }); return b; };
     if (zs.length) h += `<details><summary class="orig-lbl" style="cursor:pointer">다른 고도 포함 VWS 구역 전체 (${zs.length}) — 고도 변경·비상강하 참고</summary><table class="rc-t sr-t"><thead><tr><th>VWS</th><th>구간</th><th>고도</th></tr></thead><tbody>${zs.map(z => `<tr><td>${vTxt(z.v)}</td><td class="sr-pt">${esc(posName(track, ix(z.d0)))} → ${esc(posName(track, ix(z.d1)))}</td><td>${z.base ? `${FL(z.fl1)} 이하` : `${FL(z.fl0)}–${String(z.fl1).padStart(3, '0')}`}</td></tr>`).join('')}</tbody></table></details>`;
     h += `</div><div class="grp">트로포포즈 <span class="ln"></span></div><div class="panel">`;
