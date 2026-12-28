@@ -245,7 +245,7 @@ export function parseOFP(L) {
   if (f.eta == null) f.eta = f.etaPlanned;
 
   // 패키지 헤더에서 FIR / ERA / REFILE 목록
-  f.pkgFirs = listAfter(T, /^FIR: /); f.era = listAfter(T, /^ERA: /); f.refile = listAfter(T, /^REFILE: /);
+  f.pkgFirs = listAfter(T, /^FIR: /); f.era = listAfter(T, /^ERA: /); f.era3 = listAfter(T, /^\d+% ERA: /); { const p = T.find(t => /^\d+% ERA: /.test(t)); f.era3Pct = p ? p.split(' ')[0] : ''; } f.refile = listAfter(T, /^REFILE: /);
   return f;
 }
 function listAfter(T, re) {
@@ -259,12 +259,13 @@ function listAfter(T, re) {
 /* NOTAM 패키지 파싱                                                     */
 /* ------------------------------------------------------------------ */
 const NOTAM_HDR = /^(?:(\d+)\.\s*)?(\d{2}[A-Z]{3}\d{2} \d{2}:\d{2}) - (UFN|PERM|\d{2}[A-Z]{3}\d{2} \d{2}:\d{2})(?:\s*(EST))?\s+([A-Z]{4})\s+(.+)$/;
-const SECT_HDR = /^\[(DEP|DEST|ALTN|REFILE|ERA|FIR|ENR|EDTO|ETOPS|TALT|DALT)\]\s*([A-Z]{4})\/?\s*(.*)$/;
+// 대한항공 OFP는 '[3% ERA]WBSB/ …'처럼 앞에 비율이 붙은 ERA 머리도 쓴다
+const SECT_HDR = /^\[(?:(\d+%)\s*)?(DEP|DEST|ALTN|REFILE|ERA|FIR|ENR|EDTO|ETOPS|TALT|DALT)\]\s*([A-Z]{4})\/?\s*(.*)$/;
 const CAT_HDR = /^[◼■□▪▣◾●]\s*(.+)$/;
 // 패키지 머리: 아시아나 "NOTAM PACKAGE 1" / 대한항공 "KOREAN AIR NOTAM PACKAGE 1" (끝: "END OF [KOREAN AIR] NOTAM PACKAGE 1 FOR …")
 export const PKG_START_RE = /^(?!END OF )(?:[A-Z]+ ){0,3}NOTAM PACKAGE (\d+)\b/;
 export const PKG_END_RE = /^END OF (?:[A-Z]+ ){0,3}NOTAM PACKAGE\b/;
-const PKG_LINE = /^(.*PRINTED AT|FIR: |ERA: |REFILE: |EDTO: |ETOPS: |DEP: )/;
+const PKG_LINE = /^(.*PRINTED AT|FIR: |ERA: |\d+% ERA: |REFILE: |EDTO: |ETOPS: |DEP: )/;
 const PAGE_NO = /^Page \d+$/; // 대한항공 OFP 쪽 번호 줄
 // 대한항공 보안 정보 섹션 머리 "SECY / SECURITY INFORMATION, REPUBLIC OF KOREA" (괄호 머리 없음)
 const SECY_HDR = /^(SECY)\s*\/\s*(.+)$/;
@@ -290,7 +291,7 @@ export function parseNotams(L) {
     if (PKG_LINE.test(t)) { close(); continue; }
     if ((m = SECT_HDR.exec(t))) {
       close(); cat = null;
-      sect = { type: m[1], icao: m[2], name: m[3].replace(/^[A-Z]{3}\/\s*/, '').trim(), pkg, note: '' };
+      sect = { type: m[2], icao: m[3], name: m[4].replace(/^[A-Z]{3}\/\s*/, '').trim(), pkg, note: '', pct: m[1] || '' };
       sections.push(sect); continue;
     }
     if ((m = SECY_HDR.exec(t))) {
@@ -303,7 +304,7 @@ export function parseNotams(L) {
     if ((m = NOTAM_HDR.exec(t)) && sect) {
       close();
       cur = {
-        sect: sect.type, sectIcao: sect.icao, sectName: sect.name, pkg, cat: cat || 'OTHER',
+        sect: sect.type, sectIcao: sect.icao, sectName: sect.name, sectPct: sect.pct || '', pkg, cat: cat || 'OTHER',
         startTxt: m[2], endTxt: m[3], est: !!m[4], loc: m[5], id: m[6].trim(), coad: /^COAD/.test(m[6]),
         page: P[i], lines: []
       };
