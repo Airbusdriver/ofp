@@ -169,7 +169,7 @@ export function parseOFP(L) {
     if (routeField) f.item15 = routeField.trim();
     const i18 = fields.find(x => /^(PBN|STS|DOF|REG|EET|SEL|RMK|NAV|COM|DAT|SUR)\//.test(x));
     if (i18) f.item18 = i18.replace(/\)\s*$/, '');
-    const destField = fields.find(x => /^[A-Z]{4}\d{4}(\s+[A-Z]{4})*\s*$/.test(x.trim()));
+    const destField = fields.filter(x => /^[A-Z]{4}\d{4}(\s+[A-Z]{4})*\s*$/.test(x.trim()))[1]; // [0]은 출발지+시각(RKSI0100), [1]이 도착지+비행시간+교체공항
     if (destField) { const tk = destField.trim().split(/\s+/); f.fplAltn = tk.slice(1); f.eetTotal = +tk[0].slice(4, 6) * 60 + +tk[0].slice(6, 8); }
   }
   // 경로 토큰

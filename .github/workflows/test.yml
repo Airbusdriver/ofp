@@ -1,0 +1,29 @@
+name: test
+# PR을 열거나 main에 올릴 때마다 자동 검사 (가상 OFP 사용, 회사 자료 없음)
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 값 검사
+        run: node --test "test/*.test.mjs"
+      - name: 브라우저 준비
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium webkit
+      - name: Chrome 검사
+        run: node test/browser.mjs chromium
+      - name: WebKit(Safari 엔진) 검사
+        if: always()
+        run: node test/browser.mjs webkit
