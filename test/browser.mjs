@@ -108,7 +108,7 @@ await step('도구: 휴식 플래너·편명 검색기가 열린다', async () =
   for (const v of ['대한항공', '대한', 'KE', 'KAL', 'kal']) { await who(v, /대한항공 · KE · KAL/); assert.match(await f.innerText('#out'), /ICN → AKL/); }
   for (const [v, re] of [['제주항공', /7C · JJA/], ['AAR', /OZ · AAR/], ['에어 프랑스', /AF · AFR/], ['티웨이', /TW · TWB/], ['ㄱㄴㄷ없음', /찾지 못/], ['XQZ', /찾지 못/], ['에어', /이름을 더 입력/]]) await who(v, re);
   await f.fill('#pfx', '중국'); assert.ok(await f.locator('#who button').count() > 1); await f.click('#who button'); assert.equal((await f.inputValue('#pfx')).length, 2);
-  await f.fill('#pfx', ''); await f.fill('#num', ''); await f.focus('#pfx'); await g.keyboard.type('KAL411'); assert.deepEqual([await f.inputValue('#pfx'), await f.inputValue('#num')], ['KAL', '411']);
+  await f.fill('#pfx', ''); await f.fill('#num', ''); await f.focus('#pfx'); await g.waitForTimeout(100); /* 누르면 전체 선택하는 동작이 끝난 뒤 */ await g.keyboard.type('KAL411', { delay: 20 }); assert.deepEqual([await f.inputValue('#pfx'), await f.inputValue('#num')], ['KAL', '411']);
   await f.click('#addbox summary'); await f.fill('#apfx', '아시아나'); await f.fill('#anum', '9999'); await f.fill('#aroute', 'ICN-NRT'); await f.click('#addbtn'); assert.match(await f.innerText('#mine'), /OZ 9999/);
   assert.deepEqual(errs, []); await c.close();
 });
