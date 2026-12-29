@@ -11,7 +11,7 @@ const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 // hooks: ofp() → 도구에 넘길 OFP 값(없으면 null), theme() → 화면 모드, onView(보임) → 화면 전환 뒤 처리
 export function initAddons(hooks) {
   const root = document.documentElement, box = document.getElementById('addons');
-  const nav = box.querySelector('.ad-nav'), info = box.querySelector('.ad-ofp'), home = box.querySelector('.ad-home'), stage = box.querySelector('.ad-stage');
+  const nav = box.querySelector('.tl-nav'), info = box.querySelector('.tl-ofp'), home = box.querySelector('.tl-home'), stage = box.querySelector('.tl-stage');
   const seg = document.getElementById('viewSeg');
   const frames = {}; // id → iframe (한 번 열면 닫지 않고 숨겨 두어 입력값·스크롤을 유지)
   let on = false, cur = 'home', keepY = 0, rest = null;
@@ -34,10 +34,10 @@ export function initAddons(hooks) {
 
   function drawHome() {
     const o = hooks.ofp(), ok = o && rest && rest.key === o.key && rest.rows.length;
-    const bars = ok ? rest.rows.map(r => `<span class="ad-row"><span class="ad-who">${esc(r.name)}</span><span class="ad-bar">${r.segs.map(s => `<i class="${s.t === 'r' ? 'r' : 'd'}" style="flex:${+s.m} 1 0"></i>`).join('')}</span></span>`).join('') : '';
-    home.innerHTML = `<div class="ad-cards">
-      <button type="button" class="ad-card" data-id="rest"><b>교대 휴식 플래너</b><span class="ad-sub">${o ? `${esc(o.route)} · 이륙 ${esc(o.to)}Z · 비행 ${hm(o.ft)}` : '이륙시각과 비행시간을 직접 입력'}</span>${bars}<span class="ad-note">${ok ? esc(rest.note) : '휴식 순서와 시간표, WOCL 표시'}</span></button>
-      <button type="button" class="ad-card" data-id="flight"><b>편명 검색기</b><span class="ad-sub">편명 숫자만 넣으면 노선 표시</span><span class="ad-eg">예) 411 <b>ICN → AKL</b></span><span class="ad-note">대한항공 기본, 직접 추가한 편명 포함</span></button>
+    const bars = ok ? rest.rows.map(r => `<span class="tl-row"><span class="tl-who">${esc(r.name)}</span><span class="tl-bar">${r.segs.map(s => `<i class="${s.t === 'r' ? 'r' : 'd'}" style="flex:${+s.m} 1 0"></i>`).join('')}</span></span>`).join('') : '';
+    home.innerHTML = `<div class="tl-cards">
+      <button type="button" class="tl-card" data-id="rest"><b>교대 휴식 플래너</b><span class="tl-sub">${o ? `${esc(o.route)} · 이륙 ${esc(o.to)}Z · 비행 ${hm(o.ft)}` : '이륙시각과 비행시간을 직접 입력'}</span>${bars}<span class="tl-note">${ok ? esc(rest.note) : '휴식 순서와 시간표, WOCL 표시'}</span></button>
+      <button type="button" class="tl-card" data-id="flight"><b>편명 검색기</b><span class="tl-sub">편명 숫자만 넣으면 노선 표시</span><span class="tl-eg">예) 411 <b>ICN → AKL</b></span><span class="tl-note">대한항공 기본, 직접 추가한 편명 포함</span></button>
     </div>`;
   }
   function draw() {
