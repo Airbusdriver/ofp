@@ -86,21 +86,23 @@ await step('지도: 항공기 위치 (이륙·ATO·GPS 유실·백그라운드·
   await g.evaluate(() => { __sh += 20 * 3600000; }); await g.waitForFunction(() => /도착 예정 시각/.test(document.querySelector('#lvInfo').innerText));
   assert.deepEqual(errs, []); await c.close();
 });
-await step('도착방송 알림: 40분 전 팝업, 다시 알림, 완료 유지, ETA 수정, 도구 화면·야간', async () => {
+await step('PA 알림: 도착 40분 전·TOD 팝업, 다시 알림, 완료 유지, ETA·TOD 수정, 도구 화면·야간', async () => {
   const { c, g, errs } = await open(), clock = (h, m) => g.evaluate(([h, m]) => { window.__D0 ??= Date.now.bind(Date); const d = Date.UTC(2030, 0, 15, h, m, 5) - __D0(); Date.now = () => __D0() + d; document.dispatchEvent(new Event('visibilitychange')); }, [h, m]);
-  const shown = () => g.isVisible('#paDlg');
-  await clock(8, 25); assert.ok(!await shown(), '이륙시간 없이 뜨면 안 된다'); assert.match(await g.innerText('#paBar'), /이륙시간 입력 필요/);
-  await g.fill('#tko', '0200'); await g.waitForFunction(() => /0820Z/.test(document.querySelector('#paBar').innerText)); assert.ok(await shown(), '늦게 열어도 뜬다'); assert.match(await g.innerText('#paDlg'), /35분 전 · ETA 0900Z[\s\S]*도착 안내방송/);
-  if (process.env.SHOTPA) { await g.screenshot({ path: `${process.env.SHOTPA}-1.png` }); await g.evaluate(() => document.documentElement.classList.add('night')); await g.setViewportSize({ width: 1180, height: 820 }); await g.screenshot({ path: `${process.env.SHOTPA}-2.png` }); }
+  const shown = () => g.isVisible('#paDlg'), dlg = () => g.innerText('#paDlg'), shot = async n => { if (process.env.SHOTPA) await g.screenshot({ path: `${process.env.SHOTPA}-${n}.png` }); };
+  assert.equal(await g.innerText('#pa-a'), '0720Z', '이륙시간이 없으면 계획 ETD 기준'); await clock(7, 21); assert.match(await dlg(), /39분 전 · ETA 0800Z[\s\S]*계획 ETD/); await shot(0); await g.click('#paDone');
+  await clock(8, 25); assert.ok(!await shown(), '계획 ETA가 지나면 뜨지 않는다');
+  await g.fill('#tko', '0200'); await g.waitForFunction(() => /0820Z/.test(document.querySelector('#paBar').innerText)); assert.ok(await shown(), '늦게 열어도 뜬다'); assert.match(await dlg(), /35분 전 · ETA 0900Z[\s\S]*도착 안내방송 할 시간입니다/); assert.doesNotMatch(await dlg(), /계획 ETD/); await shot(1);
   await g.keyboard.press('Escape'); assert.ok(await shown(), 'Esc로 닫히지 않는다');
   await g.click('#paSnooze'); assert.ok(!await shown()); await clock(8, 29); assert.ok(!await shown()); await clock(8, 31); assert.ok(await shown(), '5분 뒤');
-  await g.click('#paDone'); assert.ok(!await shown()); await clock(8, 40); assert.ok(!await shown()); assert.match(await g.innerText('#paBar'), /완료/);
-  await g.click('#paRe'); assert.ok(await shown()); await g.click('#paDone');
-  await g.click('#tkoClr'); await g.fill('#tko', '0201'); await g.waitForSelector('#paDlg[open]'); await g.click('#paSnooze'); // 이륙시간이 바뀌면 새로 시작
-  await clock(8, 19); await g.fill('#paEta', '0930'); assert.match(await g.innerText('#paBar'), /0850Z/); assert.match(await g.innerText('#result'), /ETA\s*0901Z/, '다른 화면의 ETA는 그대로'); await clock(8, 49); assert.ok(!await shown());
-  await g.click('#viewSeg [data-view=addons]'); await clock(8, 51); assert.ok(await shown(), '도구 화면 위'); await clock(9, 31); assert.ok(!await shown(), '도착 뒤에는 닫는다');
+  await g.click('#paDone'); assert.ok(!await shown()); assert.match(await g.innerText('#pa-a'), /완료/); assert.match(await g.innerText('#pa-t'), /^약 083\dZ$/); await shot(2);
+  await clock(8, 41); assert.match(await dlg(), /TOD 약 083\dZ · ETA 0900Z[\s\S]*CABIN CREW,\s*PREPARE FOR LANDING/); await g.evaluate(() => document.documentElement.classList.add('night')); await g.setViewportSize({ width: 1180, height: 820 }); await shot(3);
+  await g.click('#paSnooze'); assert.ok(!await shown()); await g.fill('#paFix-tod', '0850'); assert.equal(await g.innerText('#pa-t'), '0850Z');
+  await clock(8, 51); assert.match(await dlg(), /TOD 0850Z/); await g.click('#paDone');
+  await g.click('#tkoClr'); await clock(8, 10); await g.fill('#tko', '0201'); await g.waitForFunction(() => /0821Z/.test(document.querySelector('#pa-a').textContent)); assert.equal(await g.innerText('#pa-a'), '0821Z', '이륙시간이 바뀌면 새로 시작');
+  const tod0 = await g.innerText('#pa-t'); await g.fill('#paFix-eta', '0931'); assert.equal(await g.innerText('#pa-a'), '0851Z'); assert.notEqual(await g.innerText('#pa-t'), tod0); assert.match(await g.innerText('#result'), /ETA\s*0901Z/, '다른 화면의 ETA는 그대로');
+  await g.click('#viewSeg [data-view=addons]'); await clock(9, 15); assert.match(await dlg(), /CABIN CREW/, '겹치면 TOD부터'); await g.click('#paDone'); assert.match(await dlg(), /도착 안내방송/, '도구 화면 위'); await clock(9, 32); assert.ok(!await shown(), '도착 뒤에는 닫는다');
   await g.click('#viewSeg [data-view=ofp]'); assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
-  await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#paEta'); assert.equal(await g.inputValue('#paEta'), '0930', '다시 열어도 유지');
+  await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#paFix-eta'); assert.equal(await g.inputValue('#paFix-eta'), '0931', '다시 열어도 유지');
   assert.deepEqual(errs, []); await c.close();
 });
 await step('이륙시간: 자정 전후는 ETD에 가까운 날짜로 읽는다', async () => {
@@ -198,6 +200,16 @@ await step('AIP 탭 Jeppesen: 불러오기, 나란히 보기, 다름·JEPP만·�
   await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#tabs button'); await tab(g, 'rules'); await g.waitForSelector('[data-rlf=jepp]');
   await g.click('[data-rlf=loc]'); await g.evaluate(() => document.documentElement.classList.add('night')); assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   await g.evaluate(() => document.querySelector('#sClearJepp').click()); await g.waitForFunction(() => !document.querySelector('[data-rlf=jepp]')); assert.ok(await g.isVisible('[data-rlf=loc]'), 'AIP 카드는 남는다');
+  assert.deepEqual(errs, []); await c.close();
+});
+await step('AIP 탭 Jeppesen 한글 번역: 번역이 먼저, 영어·그림은 접힘, 원문이 바뀌면 표시', async () => {
+  const { c, g, errs } = await open(), T = 'DEMO shall ONE <i>1</i> DEMO should TWO', src = q => [['ATC DEMO-1', q]];
+  const mk = t => ({ format: 'jepp-rules-v1', src: '가상 매뉴얼', made: '2060-01-01', img: {}, states: { KR: { name: '가상국', prefix: ['RK'], cmp: [], pages: [{ p: 7, l: 'ATC DEMO-1', d: '1 JAN 26', e: '', t }], ko: { at: '2060-01-01', pages: { 'ATC DEMO-1': T }, secs: [{ h: '가상 주제', i: [{ t: '하나 <i>1</i>', lv: 'M', w: 'shall', src: src('DEMO shall ONE <i>1</i>'), s: ['아래 항목'] }, { t: '둘', v: 'FL999', lv: 'R', w: 'should', src: src('DEMO should TWO') }] }] } } } });
+  const put = async d => { await g.setInputFiles('#trFile', { name: 'k.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(d)) }); await g.waitForTimeout(500); };
+  await put(mk(T)); await tab(g, 'rules'); await g.click('[data-rla=dep]'); assert.match(await g.innerText('[data-rlf=jepp]'), /한글 번역 · 가상국[\s\S]*1개 주제 · 원문 1쪽/); await g.click('[data-rlf=jepp]');
+  assert.match((await g.innerText('.ko')).replace(/\s+/g, ' '), /가상 주제 ATC DEMO-1 의무 · shall 하나 <i>1<\/i> 아래 항목 권고 · should 둘 FL999/); assert.ok(!await g.isVisible('.rl-jp .rl-raw'), '영어 원문은 접혀 있다'); assert.ok(!(await g.innerText('#rules')).includes('다시 번역'));
+  await put(mk(T.replace('TWO', 'THREE'))); assert.match(await g.innerText('[data-rlf=jepp]'), /다시 번역 필요/); assert.deepEqual(await g.$$eval('.ko > section > ul > li', x => x.map(y => y.innerText.includes('다시 번역 필요'))), [false, true]); assert.match(await g.innerText('[data-rlf=jp7]'), /다시 번역 필요/);
+  await g.evaluate(() => document.documentElement.classList.add('night')); assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   assert.deepEqual(errs, []); await c.close();
 });
 if (kind === 'chromium') await step('오프라인에서 다시 열린다', async () => { // webkit 자동화는 오프라인 서비스워커 시험을 지원하지 않는다

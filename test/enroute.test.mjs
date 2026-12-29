@@ -5,6 +5,7 @@ import { enrouteList, okFir, manualAge } from '../enroute.js';
 import { renderEnroute } from '../enroute-view.js';
 import { checkBundle, rulesPair } from '../rules.js';
 import { renderRules, rulesUi } from '../rules-view.js';
+import { checkJepp, koState } from '../jepp.js';
 
 const C = (t, o) => ({ lv: 'M', t, b: '<b>', d: '', r: 'DEMO-1', p: [1], ...o }), hm = t => new Date(t).toISOString().slice(11, 16);
 const FIR = { src: '가상', asof: '2030-01-01', todo: { VH: ['가상국', 'PDF 1 – 2'] },
@@ -39,4 +40,14 @@ test('경유 FIR 화면 · 형식 검사', () => {
 test('공항 카드 없이 Jeppesen 자료만 있어도 경유 FIR 화면이 멈추지 않는다', () => {
   const { ofp, ctx } = load(DEMO), jd = { made: '2030-01-01', states: { ZZ: { name: 'x', prefix: ['ZZ'], pages: [], cmp: [] } } }, ui = { ...rulesUi(), ap: 'fir' };
   assert.match(renderRules(null, rulesPair(null, ofp, ctx), ui, '', undefined, jd, { l: enrouteList(undefined, ofp, ctx), etd: ctx.etd }), /경유 FIR 카드 없음/);
+});
+test('Jeppesen 한글 번역: 원문이 바뀌면 다시 번역 필요, 형식 검사', () => {
+  const mk = (pages, items) => ({ name: 'x', prefix: ['RK'], cmp: [], pages: Object.entries(pages).map(([l, t], p) => ({ p, l, d: '', e: '', t })), ko: { at: '2030-01-01', pages: { 'D-1': 'ONE shall\nTWO -5', 'D-2': 'THREE' }, secs: [{ h: '가', i: items || [{ t: '하나', lv: 'M', w: 'shall', src: [['D-1', 'ONE shall']] }, { t: '둘', v: '-5', src: [['D-1', 'TWO -5']] }, { t: '셋', s: ['넷'], src: [['D-2', 'THREE']] }] }] } });
+  const at = o => { const k = koState(mk(o)); return [[...k.items].map(x => x.t), [...k.pages], k.gone]; };
+  assert.deepEqual(at({ 'D-1': 'ONE  shall TWO -5', 'D-2': 'THREE' }), [[], [], []], '줄바꿈만 다르면 같은 글');
+  assert.deepEqual(at({ 'D-1': 'ONE shall TWO 5', 'D-2': 'THREE' }), [['둘'], ['D-1'], []]);
+  assert.deepEqual(at({ 'D-1': 'ONE shall NEW TWO -5', 'D-3': 'FOUR' }), [['셋'], ['D-1', 'D-3'], ['D-2']], '새 글만 늘어도 그 쪽을 알린다');
+  assert.equal(koState({ pages: [] }), null); assert.equal(koState(null), null);
+  const f = s => ({ format: 'jepp-rules-v1', made: '2030-01-01', states: { KR: s } }); assert.ok(checkJepp(f(mk({ 'D-1': 'x' }))));
+  for (const bad of [{ t: 1, src: [['a', 'b']] }, { t: 'a', src: [] }, { t: 'a', lv: 'X', w: 'b', src: [['a', 'b']] }, { t: 'a', lv: 'M', src: [['a', 'b']] }, { t: 'a', s: [1], src: [['a', 'b']] }]) assert.throws(() => checkJepp(f(mk({ 'D-1': 'x' }, [bad]))));
 });

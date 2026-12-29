@@ -184,8 +184,10 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 #paDlg{max-width:720px;border-radius:20px;padding:30px 34px 28px}
 #paDlg::backdrop{background:rgba(0,0,0,.62)}
 html.night #paDlg{border:2px solid var(--muted)}
-.pa-top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:20px;color:var(--muted)}.pa-top b{color:var(--ink)}.pa-top .pa-k{color:var(--acc);font-weight:700}
-#paDlg h2{margin:22px 0 26px;font-size:clamp(32px,7vw,54px);line-height:1.2;font-weight:800;letter-spacing:-.5px;outline:0;word-break:keep-all}
+.pa-top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:20px;color:var(--muted)}.pa-top b{color:var(--ink)}.pa-top{font-weight:700}.pa-top .pa-k{color:var(--acc)}
+#paDlg h2{margin:22px 0 26px;font-size:clamp(32px,7vw,54px);line-height:1.2;font-weight:800;letter-spacing:-.5px;outline:0;word-break:keep-all;white-space:pre-line}
+.pa-bar{display:inline-flex;align-items:center;gap:4px 14px;flex-wrap:wrap}.pa-bar>span{white-space:nowrap}
+.pa-plan{margin:-12px 0 22px;font-size:16px;color:var(--rev)}
 .pa-btn{display:grid;grid-template-columns:1fr 1.7fr;gap:14px}.pa-btn button{min-height:68px;border-radius:14px;font-size:20px;font-weight:600}
 html.night .pa-btn .primary{color:#000}
 .frm{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center}
@@ -622,6 +624,7 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
 .rl-Jx{color:var(--rev);border-color:var(--rev);background:var(--rev-bg)}.rl-Jj{color:var(--acc);border-color:var(--acc)}.rl-Js{color:var(--rel);border-color:var(--rel)}.rl-Ja{color:var(--muted);border-color:var(--line)}
 .rl-ab{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:6px 0}.rl-ab span{font-size:12px;font-weight:700;color:var(--muted);line-height:21px}.rl-nt{margin:4px 0;font-weight:600}.rl-late{color:var(--rev);font-weight:600}
 .rl-jp{border-bottom:1px solid var(--line)}.rl-jp .rl-src{padding:12px 16px}.rl-im img{display:block;width:100%;max-width:900px;margin:0 auto;background:#fff}html.night .rl-im img{filter:invert(1) sepia(1) saturate(9) hue-rotate(-45deg) brightness(.7)}
+.ko{padding:4px 16px 12px;font-size:15px;line-height:1.6;-webkit-user-select:text;user-select:text}.ko h4{font-size:17px;margin:18px 0 4px}.ko h4 .note{font-weight:400;margin-left:6px}.ko ul{margin:0;padding-left:20px}.ko li{padding:4px 0}.ko li li{padding:1px 0}.ko .ko-v>div{display:inline}.ko .ko-v>b{margin-left:10px}.ko .rl-lv{display:inline-block}.ko-en{margin:0;padding:12px 16px 4px;font-size:17px;border-top:1px solid var(--line)}
 #rules .rl-g.rl-cn{grid-template-columns:minmax(0,1fr)}
 .rl-fb{border-top:1px solid var(--line)}.rl-r{display:flex;flex-wrap:wrap;gap:2px 16px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:14px}.rl-r>b{flex:0 0 150px}.rl-r>div{flex:1 1 220px;min-width:0}
 </style>
@@ -718,8 +721,9 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
 </dialog>
 
 <dialog id="paDlg" aria-labelledby="paTitle">
-  <div class="pa-top"><span class="pa-k">방송 알림</span><span>도착 <b id="paLeft"></b> · ETA <b id="paTime"></b></span></div>
-  <h2 id="paTitle" tabindex="-1" autofocus>도착 안내방송<br>할 시간입니다</h2>
+  <div class="pa-top"><span class="pa-k">PA 알림</span><span id="paInfo"></span></div>
+  <h2 id="paTitle" tabindex="-1" autofocus></h2>
+  <p id="paPlan" class="pa-plan" hidden>이륙시간을 입력하지 않아 계획 ETD로 계산했습니다</p>
   <div class="pa-btn"><button type="button" id="paSnooze">5분 뒤 다시</button><button type="button" id="paDone" class="primary">방송 완료</button></div>
 </dialog>
 

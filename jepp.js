@@ -6,10 +6,12 @@ import { tx } from './rules.js';
 export const isJeppFile = s => s.slice(0, 80).includes('"jepp-rules-v1"');
 const okPage = p => Number.isInteger(p.p) && typeof p.l === 'string' && typeof p.t === 'string';
 const okRow = c => typeof c.k === 'string' && ['same', 'diff', 'aip', 'jepp'].includes(c.st) && (c.st === 'aip' || typeof c.j?.q === 'string');
+const str = x => typeof x === 'string', okItem = x => str(x?.t) && ['', 'M', 'R'].includes(x.lv || '') && (!x.lv || str(x.w)) && (x.v === undefined || str(x.v)) && (x.s === undefined || Array.isArray(x.s) && x.s.every(str)) && Array.isArray(x.src) && x.src.length > 0 && x.src.every(y => Array.isArray(y) && y.length === 2 && y.every(str));
+const okKo = k => k === undefined || k && str(k.at) && k.pages && Object.values(k.pages).every(str) && Array.isArray(k.secs) && k.secs.every(s => str(s?.h) && Array.isArray(s.i) && s.i.every(okItem));
 /** 형식이 하나라도 다르면 통째로 거절한다(이전 자료를 그대로 쓴다) */
 export function checkJepp(d) {
   const s = d && d.format === 'jepp-rules-v1' && /^\d{4}-\d\d-\d\d$/.test(d.made) && d.states && Object.values(d.states);
-  if (!s || !s.length || !s.every(x => Array.isArray(x.prefix) && Array.isArray(x.pages) && x.pages.every(okPage) && Array.isArray(x.cmp) && x.cmp.every(okRow))) throw new Error('Jeppesen 자료 파일이 아니거나 형식이 다릅니다');
+  if (!s || !s.length || !s.every(x => Array.isArray(x.prefix) && Array.isArray(x.pages) && x.pages.every(okPage) && Array.isArray(x.cmp) && x.cmp.every(okRow) && okKo(x.ko))) throw new Error('Jeppesen 자료 파일이 아니거나 형식이 다릅니다');
   return d;
 }
 export const jeppStore = {
@@ -29,6 +31,15 @@ export function jeppState(d, icao) {
   let best = null, n = 0;
   for (const [cc, s] of Object.entries(d?.states || {})) for (const p of s.prefix) if (p.length > n && (icao || '').startsWith(p)) { best = { cc, ...s }; n = p.length; }
   return best;
+}
+const sq = s => s.replace(/\s+/g, '');
+/** 한글 번역(tools/jepp-ko.py로 넣음)을 지금 원문과 맞춰 본다. 번역할 때의 원문과 다르면 다시 번역 필요.
+ * items: 번역한 원문이 지금 쪽에 없는 항목 · pages: 글이 달라졌거나 새로 생긴 쪽 · gone: 없어진 쪽 */
+export function koState(st) {
+  if (!st?.ko) return null;
+  const now = new Map(st.pages.map(p => [p.l, sq(p.t)])), was = st.ko.pages, items = new Set();
+  for (const s of st.ko.secs) for (const x of s.i) if (!x.src.every(([l, q]) => now.get(l)?.includes(sq(q)))) items.add(x);
+  return { items, pages: new Set([...now].filter(([l, t]) => was[l] === undefined || sq(was[l]) !== t).map(([l]) => l)), gone: Object.keys(was).filter(l => !now.has(l)) };
 }
 const norm = s => (s || '').replace(/[\s\-•*]+/g, '').toLowerCase();
 /** AIP 항목(국지절차 + ICAO 차이)에 대조 결과를 붙인다. 대조한 뒤 AIP 글이 바뀌었으면 'stale'로 돌려 '같음'을 그대로 보여주지 않는다 */
