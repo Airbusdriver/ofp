@@ -1,9 +1,9 @@
 // 오프라인 캐시 — 파일을 바꾸면 VERSION을 올리세요 (도구 addon/ 파일을 바꾸면 ADDONS_VER)
-const VERSION = 'nf-v1.37.1';
+const VERSION = 'nf-v1.37.2';
 const FILES = ['./', './index.html', './app.js', './addons.js', './core.js', './interp.js', './decode.js', './literal.js', './trfile.js', './route.js', './route-view.js', './fuel.js', './fuel-view.js', './cont3.js', './init.js', './init-view.js', './mel.js', './mel-view.js', './meldb.js', './notice.js', './notice-view.js', './bp.js', './bp-view.js', './wx.js', './wx-view.js', './edto.js', './edto-view.js', './refile.js', './refile-view.js', './sr.js', './sr-view.js', './charts.js', './charts-load.js', './charts-view.js', './brief.js', './brief-view.js', './secy.js', './secy-view.js', './depclimb.js', './airnames.js', './acft.js', './gate.js', './gatemap.js', './regcheck.js', './map.js', './map-view.js', './airmap.js', './airmap-view.js', './airports/manifest.js', './airports/CYYZ.js', './airports/LEBL.js', './airports/LEMD.js', './airports/LIMC.js', './airports/LIRF.js', './airports/NZAA.js', './airports/RCTP.js', './airports/RJAA.js', './airports/RJBB.js', './airports/RJFF.js', './airports/RJGG.js', './airports/RJTT.js', './airports/RKSI.js', './airports/VHHH.js', './airports/VTBS.js', './airports/WIII.js', './airports/ZSPD.js', './mapdata/manifest.js', './mapdata/land-110.js', './mapdata/land-50.js', './mapdata/lakes-50.js', './mapdata/borders-50.js', './pdf.min.mjs', './pdf.worker.min.mjs', './pdf.worker.entry.mjs', './rs-polyfill.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 // 추가 도구는 따로 저장한다: 도구 파일을 받지 못해도 OFP 본체 업데이트는 막히지 않는다
-const ADDONS_VER = 'nf-addons-1';
+const ADDONS_VER = 'nf-addons-2';
 const ADDON_FILES = ['./addon/addon.js', './addon/rest/index.html', './addon/flight/index.html'];
 const isAddon = url => url.startsWith(new URL('./addon/', self.registration.scope).href);
 async function fillAddons() { // 빠진 도구 파일만 받는다. 모두 갖춰지면 true
@@ -21,7 +21,8 @@ async function cleanup() {
 }
 // 도구 파일은 설치할 때 함께 받되 실패해도, 15초를 넘겨도 설치를 막지 않는다. activate에서는 네트워크를 기다리지 않는다(그동안 화면이 멈추므로)
 const fillSoon = () => Promise.race([fillAddons().catch(() => false), new Promise(r => setTimeout(r, 15000))]);
-self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(fillSoon).then(() => self.skipWaiting())); });
+// 본체 파일은 브라우저 캐시를 건너뛰고 서버에서 새로 받는다(GitHub Pages가 10분 캐시라, 그대로 두면 새 버전 저장소에 이전 파일이 들어간다)
+self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(fillSoon).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(cleanup().then(() => self.clients.claim())); });
 self.addEventListener('message', e => { if (e.data === 'nf-addons') e.waitUntil(fillAddons().then(cleanup)); }); // 앱을 온라인으로 열 때마다 빠진 도구 파일을 채운다
 async function addonMatch(req) {
@@ -43,10 +44,9 @@ self.addEventListener('fetch', e => {
     // 캐시 우선. 페이지 열기(navigate) 요청이 캐시에 없으면 index.html로 대체 — 주소 뒤에 ?·# 등이 붙어도 오프라인에서 열림
     let hit = await caches.match(req, { ignoreSearch: true });
     if (!hit && req.mode === 'navigate') hit = await caches.match('./index.html') || await caches.match('./');
-    const net = fetch(req).then(res => {
-      if (res.ok && new URL(req.url).origin === location.origin) { const cp = res.clone(); caches.open(VERSION).then(c => c.put(req, cp)); }
-      return res;
-    }).catch(() => hit || Response.error());
-    return hit || net;
+    if (hit) return hit; // 저장본이 있으면 뒤에서 따로 갱신하지 않는다: 파일이 하나씩 바뀌면 버전이 섞여 앱이 멈춘다. 갱신은 VERSION을 올린 install이 한꺼번에 한다
+    const res = await fetch(req);
+    if (res.ok && new URL(req.url).origin === location.origin) { const cp = res.clone(); caches.open(VERSION).then(c => c.put(req, cp)); }
+    return res;
   })());
 });
