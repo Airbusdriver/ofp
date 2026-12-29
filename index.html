@@ -123,7 +123,7 @@ html.night .totop{color:#000}
 .tabbtns button.on{background:var(--acc);color:#fff}
 .tabbtns button.on .n{opacity:.9}
 .tabbtns button.rc-alert:not(.on){color:#b42318}
-.tabbtns.many button{padding:5px 2px}.tabbtns.many button .tl{font-size:14px}
+.tabbtns.many button{padding:5px 2px}.tabbtns.many button .tl{font-size:13.5px;white-space:normal;word-break:keep-all;text-align:center;line-height:1.1}
 @media (max-width:860px){.tabbtns button .tl{font-size:14px}.tabbtns.many button .tl{font-size:12.5px;white-space:normal;text-align:center;line-height:1.1}.tabgrp{flex-basis:38px;font-size:10px}}
 @media (max-width:640px){.tabrow{flex-direction:column;gap:2px}.tabgrp{justify-content:flex-start;flex-basis:auto}.tabbtns{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}.tabbtns button{border-top:1px solid var(--line)}}
 .grow{flex:1}
@@ -591,6 +591,23 @@ html.addons-on header{flex:none}
 .tl-bar{flex:1;display:flex;gap:2px;height:24px}.tl-bar i{border-radius:4px;background:#bcd7ef}.tl-bar i.r{background:#0b7a2c}
 html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2c}
 .flt .tool-go{margin-left:auto;align-self:center;min-height:44px;border-color:var(--acc);color:var(--acc);background:var(--panel);font-weight:600}
+/* 위반 주의 */
+#rules{word-break:keep-all;overflow-wrap:anywhere}#rules [hidden]{display:none}
+.rl-ap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}.rl-ap button{text-align:left;min-height:62px;padding:9px 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel)}.rl-ap span{display:block;font-size:13px}.rl-ap b{font-size:18px}
+.rl-ap button.on,.rl-fl button.on{background:var(--acc);border-color:var(--acc);color:#fff}html.night .rl-ap button.on,html.night .rl-fl button.on{color:#000}
+.rl-top{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-bottom:10px}
+.rl-ok,.rl-warn,.rl-bad{display:flex;flex-wrap:wrap;gap:2px 14px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 16px;margin-bottom:10px;font-size:14px}.rl-ok b{color:var(--rel)}
+.rl-warn{border:1.5px solid var(--rev);background:var(--rev-bg)}.rl-warn b{color:var(--rev)}.rl-bad{border:2px solid #d33;background:rgba(221,51,51,.08)}.rl-bad b{color:#d33;font-size:17px;flex-basis:100%}
+.rl-fl{display:flex;flex-wrap:wrap;gap:8px}.rl-fl button{min-height:44px;padding:8px 18px;border-radius:22px;font-weight:600;background:var(--panel)}
+.rl-p{display:flex;align-items:center;gap:10px;font-size:18px;margin:18px 0 10px}.rl-p span{font:700 14px/28px var(--mono);width:28px;text-align:center;border-radius:14px;background:var(--ink);color:var(--bg)}
+.rl-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}.rl-cn{margin-top:18px}@media (max-width:640px){.rl-g{grid-template-columns:minmax(0,1fr)}}
+.rl-c{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}#rules>.rl-c{margin-bottom:10px}
+.rl-b,.rl-h{width:100%;border:0;border-radius:0;background:transparent;text-align:left;padding:12px 16px}.rl-b{display:block}.rl-h{display:flex;align-items:center;gap:12px;min-height:56px}.rl-h .note{flex:1}.rl-h b{font-size:16px}
+.rl-t{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;font-weight:600;margin-bottom:4px}.rl-lv{font-size:12px;font-weight:700;line-height:19px;padding:0 8px;border-radius:5px;border:1.5px solid var(--ink)}.rl-M{background:var(--ink);color:var(--panel)}.rl-n{border-color:var(--acc);color:var(--acc)}.rl-chg{border-color:var(--rev);color:var(--rev)}
+.rl-big{display:block;font-size:22px;line-height:1.25;font-weight:700;letter-spacing:-.4px}.rl-d{display:block;font-size:14px;margin-top:4px}.rl-prev{display:block;font-size:13px;color:var(--rev);margin-top:4px}
+.rl-f{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:13px;color:var(--muted)}.rl-more{color:var(--acc);font-weight:600;font-size:13px;white-space:nowrap}
+.rl-q{border-top:1px solid var(--line);background:var(--soft);padding:12px 16px}.rl-src{white-space:pre-line;font-size:14px;line-height:1.6;word-break:normal;-webkit-user-select:text;user-select:text}.rl-s{font-size:13px;color:var(--muted)}.rl-raw{padding:12px 16px}
+.rl-fb{border-top:1px solid var(--line)}.rl-r{display:flex;flex-wrap:wrap;gap:2px 16px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:14px}.rl-r>b{flex:0 0 150px}.rl-r>div{flex:1 1 220px;min-width:0}
 </style>
 </head>
 <body>
@@ -663,6 +680,12 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
   <div class="frm">
     <div class="h">BP 탭에 표시할 정리 파일(.html)입니다. 이 기기에만 저장되며, 새 파일을 불러오면 내용이 바뀝니다.</div>
     <span class="note" id="bpInfo"></span><span><button id="sImportBp" type="button">Best Practice 불러오기</button> <button id="sClearBp" type="button">지우기</button></span>
+  </div>
+  <h3 style="margin:18px 0 8px">위반 주의 카드</h3>
+  <div class="frm">
+    <div class="h">GitHub 저장소 aip-cards만 읽을 수 있는 키입니다. 이 기기에만 저장됩니다. 넣으면 앱이나 OFP를 열 때 키만 GitHub로 보내 새 카드가 있는지 확인하고 받습니다. 공항·편명·항로는 보내지 않습니다. 키가 없으면 카드 파일(.json)을 불러와도 됩니다.</div>
+    <label for="sRulesKey">읽기 전용 키</label><input id="sRulesKey" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="붙여넣기">
+    <span class="note" id="rulesInfo"></span><span><button id="sSaveRules" type="button">키 저장</button> <button id="sImportRules" type="button">카드 파일 불러오기</button> <button id="sClearRules" type="button">지우기</button></span>
   </div>
   <h3 style="margin:18px 0 8px">ATIS</h3>
   <div class="frm">

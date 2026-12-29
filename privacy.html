@@ -17,12 +17,14 @@
 <h2>한국어</h2>
 <p><b>OFP SUMMARY</b>(이 웹앱)는 사용자가 고른 파일을 기기 안에서만 처리합니다. 개인정보를 수집하지 않습니다. 설정과 불러온 자료는 사용자의 브라우저 저장소(localStorage, IndexedDB)에만 저장됩니다.</p>
 <p>예외: 사용자가 설정에 airframes.io API 키를 직접 넣은 경우에만, WX 탭을 열 때 그 키와 OFP에 나오는 공항 코드를 airframes.io로 보내 ATIS를 받습니다. 편명·항로 등 다른 내용은 보내지 않습니다.</p>
+<p>예외: 사용자가 설정에 GitHub 읽기 전용 키를 직접 넣은 경우에만, 앱이나 OFP를 열 때 그 키를 GitHub로 보내 사용자의 비공개 저장소에서 '위반 주의' 카드를 받습니다. 공항·편명·항로 등은 보내지 않습니다.</p>
 <p><b>aip-sync</b>는 저장소 소유자 한 사람이 쓰는 자동화 도구입니다. 소유자 본인의 Google Drive에 항공정보(AIP) 파일을 올리는 데만 Google 계정 권한을 씁니다. 권한 범위는 <code>drive.file</code>(이 도구가 직접 만든 파일만 접근)로 제한되며, 다른 Drive 파일을 읽거나 제3자에게 데이터를 주지 않습니다.</p>
 <p>문의: <a href="https://github.com/Airbusdriver/ofp/issues">GitHub Issues</a></p>
 
 <h2>English</h2>
 <p><b>OFP SUMMARY</b> (this web app) processes the files you choose only on your device. It does not collect personal data. Settings and loaded data are stored only in your browser storage (localStorage, IndexedDB).</p>
 <p>Exception: only if you enter your own airframes.io API key in settings, opening the WX tab sends that key and the airport codes in the OFP to airframes.io to retrieve ATIS. No flight number, route or other content is sent.</p>
+<p>Exception: only if you enter your own read-only GitHub token in settings, opening the app or an OFP sends that token to GitHub to download AIP rule cards from your private repository. No airport, flight number, route or other content is sent.</p>
 <p><b>aip-sync</b> is an automation tool used solely by the repository owner. It uses Google account access only to upload aeronautical information (AIP) files to the owner's own Google Drive. Access is limited to the <code>drive.file</code> scope (files created by the tool itself). It does not read other Drive files or share any data with third parties.</p>
 <p>Contact: <a href="https://github.com/Airbusdriver/ofp/issues">GitHub Issues</a></p>
 </body>
