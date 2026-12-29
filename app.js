@@ -45,7 +45,7 @@ import { trStore } from './trfile.js';
 import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.42.0';
+const APP_VERSION = '1.43.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -172,28 +172,39 @@ function parseEtd(ofp) {
   if (ofp.etd != null && t < ofp.etd - 12 * 3600000) t += 86400000;
   return t;
 }
+// 한 부분의 오류가 화면 전체를 막지 않게 한다. 실패는 숨기지 않고 화면에 적는다
+const FAIL_NOTE = '원본 OFP로 확인하세요.';
+function readPart(name, fn) { try { return fn(); } catch (e) { console.error(`${name} 읽기 실패`, e); state.fails.push(name); return null; } }
+function drawPart(name, fn, alt) {
+  try { return fn(); } catch (e) {
+    console.error(`${name} 표시 실패`, e);
+    return alt !== undefined ? alt : `<div class="warn">${esc(name)} 내용을 표시하지 못했습니다. ${FAIL_NOTE} (${esc(e && e.message || e)})</div>`;
+  }
+}
+function bindPart(name, fn) { try { return fn(); } catch (e) { console.error(`${name} 조작 연결 실패`, e); } }
 function analyzeAndRender() {
   const t0 = performance.now();
   if (!state.prep) { // PDF 파싱은 한 번만
     state.prep = prepare(state.lines);
     state.grpClosed = new Set(); // 새 OFP: 접어 둔 그룹 초기화
     state.tab = 'rte'; // 새 OFP를 열면 항로 대조 탭부터 (사용자 결정)
+    state.fails = []; // 읽지 못한 항목 이름 (화면 맨 위에 안내)
     const T = cleanLines(state.lines).map(l => l.t);
-    try { state.rc = compareRoutes(T, state.prep.ofp); } catch (e) { console.error(e); state.rc = null; }
-    try { state.fu = parseFuel(T, state.prep.ofp); } catch (e) { console.error(e); state.fu = null; }
-    try { state.it = parseInit(T, state.prep.ofp); } catch (e) { console.error(e); state.it = null; }
-    try { state.mel = parseMel(T); } catch (e) { console.error(e); state.mel = null; }
-    try { state.nt = parseNotice(T, state.prep.ofp); } catch (e) { console.error(e); state.nt = null; }
-    try { state.wx = parseWx(T, state.prep.ofp); } catch (e) { console.error(e); state.wx = null; }
-    try { state.ed = parseEdto(T, state.prep.ofp); } catch (e) { console.error(e); state.ed = null; }
-    try { state.rf = parseRefile(T, state.prep.ofp); } catch (e) { console.error(e); state.rf = null; }
-    try { state.sr = parseSr(T); } catch (e) { console.error(e); state.sr = null; }
-    try { state.rg = parseRegCheck(T, state.mel && state.mel.reg); } catch (e) { console.error(e); state.rg = null; }
+    state.rc = readPart('항로 대조', () => compareRoutes(T, state.prep.ofp));
+    state.fu = readPart('FUEL & LOAD', () => parseFuel(T, state.prep.ofp));
+    state.it = readPart('INIT', () => parseInit(T, state.prep.ofp));
+    state.mel = readPart('MEL/CDL', () => parseMel(T));
+    state.nt = readPart('NOTICE', () => parseNotice(T, state.prep.ofp));
+    state.wx = readPart('WX', () => parseWx(T, state.prep.ofp));
+    state.ed = readPart('EDTO', () => parseEdto(T, state.prep.ofp));
+    state.rf = readPart('REFILE 연료', () => parseRefile(T, state.prep.ofp));
+    state.sr = readPart('SR', () => parseSr(T));
+    state.rg = readPart('등록기호 대조', () => parseRegCheck(T, state.mel && state.mel.reg));
     { // 기체 차이: 등록부호는 OFP(머리표·DISPATCH RELEASE), 없으면 FPL 18항 REG/
       const rg = state.rg, fr = rg && rg.fpl.find(x => x.reg);
-      try { state.ac = acftInfo((rg && rg.ofpReg) || (state.mel && state.mel.reg) || (fr && fr.reg), state.fu); } catch (e) { console.error(e); state.ac = null; }
+      state.ac = readPart('기체 차이', () => acftInfo((rg && rg.ofpReg) || (state.mel && state.mel.reg) || (fr && fr.reg), state.fu));
     }
-    try { state.bf = parseBrief(T, state.prep.ofp); } catch (e) { console.error(e); state.bf = null; }
+    state.bf = readPart('BRIEF', () => parseBrief(T, state.prep.ofp));
     { const s = store.get('nf.brief', {}); state.bfF = s.k === tkoKey(state.prep.ofp) && s.v ? s.v : {}; } // 브리핑 입력값: 같은 OFP만 유지
     loadGate(state.prep.ofp);
     state.rfFob = '';
@@ -260,23 +271,23 @@ function render() {
   tabN.init = !it || !it.ok ? '?' : it.warnings.length ? '확인' : '✓';
   const mel = state.mel;
   tabN.mel = !mel || !mel.ok ? '?' : mel.items.length;
-  tabN.notice = noticeCount(state.nt);
+  tabN.notice = drawPart('NOTICE', () => noticeCount(state.nt), '?');
   const wx = state.wx;
   tabN.wx = !wx || !wx.ok ? '?' : wx.warnings.length ? '확인' : '✓';
   const ed = state.ed, hasEd = !!(ed && ed.isEdto);
   tabN.edto = !hasEd ? '' : !ed.ok ? '?' : ed.checks.some(c => c.st === 'bad') ? '✗' : ed.warnings.length || ed.checks.some(c => c.st === 'chk') ? '확인' : ed.etps.length ? `ETP${ed.etps.length}` : '✓';
   const rf = state.rf, hasRf = !!(rf && rf.isRefile);
   tabN.refile = !hasRf ? '' : !rf.ok ? '?' : (rf.rfPlan ?? 0) < (rf.R.rqrd?.f ?? 0) ? '✗' : rf.warnings.length || rf.checks.some(c => c.st !== 'ok') ? '확인' : '✓';
-  const c3 = parseCont3(fu, ofp, sections, hasRf);
-  tabN.cont3 = cont3Count(c3);
+  const c3 = drawPart('3% CONT', () => parseCont3(fu, ofp, sections, hasRf), null) || { on: true, err: true }; // 읽지 못하면 탭을 숨기지 않고 알린다
+  tabN.cont3 = c3.err ? '?' : drawPart('3% CONT', () => cont3Count(c3), '?');
   tabN.map = notams.filter(n => (n.sect === 'FIR' || n.sect === 'ENR') && n.a.status !== 'excluded' && (n.a.shapes || []).length).length; // 지도에 그려지는(좌표가 읽힌) 관련·검토 NOTAM 수
-  tabN.apmap = new Set(notams.filter(n => AP_SECTS.includes(n.sect) && n.a.status !== 'excluded' && surfaceOf(n).items.length).map(n => n.key)).size; // 활주로·유도로·주기장 폐쇄·제한을 읽은 관련·검토 공항 NOTAM 수
+  tabN.apmap = drawPart('공항 지도', () => new Set(notams.filter(n => AP_SECTS.includes(n.sect) && n.a.status !== 'excluded' && surfaceOf(n).items.length).map(n => n.key)).size, '?'); // 활주로·유도로·주기장 폐쇄·제한을 읽은 관련·검토 공항 NOTAM 수
   const sr = state.sr;
   tabN.sr = !sr || !sr.ok ? '?' : sr.segs.length ? `${sr.segs.length}구간·${sr.max}` : `최대${sr.max}`;
-  { const ov = chartOver(state.ch); if (ov && ov.segs.length) tabN.sr += ` 중첩${ov.segs.length}`; }
+  { const ov = drawPart('SR 차트', () => chartOver(state.ch), null); if (ov && ov.segs.length) tabN.sr += ` 중첩${ov.segs.length}`; }
   tabN.brief = state.bf ? `${Object.values(state.bfF?.ck || {}).filter(Boolean).length}/${CHECKLIST.length}` : '?'; // 누락 체크 개수
-  tabN.bp = bpCount(bpStore.data, bpUi());
-  const hasSecy = secyNotams(notams).length > 0, secyLv = hasSecy ? secyDepLevel(notams, ofp) : null;
+  tabN.bp = drawPart('BP', () => bpCount(bpStore.data, bpUi()), '?');
+  const hasSecy = secyNotams(notams).length > 0, secyLv = hasSecy ? drawPart('SECURITY', () => secyDepLevel(notams, ofp), null) : null;
   tabN.secy = !hasSecy ? '' : secyLv ? `ALERT ${secyLv}` : secyNotams(notams).length;
   // 비행 종류 탭: EDTO 비행이면 EDTO, REFILE 비행이면 REFILE 연료 (해당 없으면 숨김)
   const tabs = TABS.filter(([k]) => (k !== 'edto' || hasEd) && (k !== 'refile' || hasRf) && (k !== 'secy' || hasSecy) && (k !== 'cont3' || c3.on));
@@ -284,7 +295,7 @@ function render() {
   const isFuel = state.tab === 'fuel', isInit = state.tab === 'init', isMel = state.tab === 'mel', isWx = state.tab === 'wx', isEd = state.tab === 'edto', isRf = state.tab === 'refile', isSr = state.tab === 'sr', isMap = state.tab === 'map', isBf = state.tab === 'brief', isBp = state.tab === 'bp', isAm = state.tab === 'apmap', isNt = state.tab === 'notice', isC3 = state.tab === 'cont3';
   const isRc = state.tab === 'rte' || isMap || isAm || isFuel || isInit || isMel || isWx || isEd || isRf || isSr || isBf || isBp || isNt || isC3;
 
-  const apList = isAm ? airportList(state.R) : [];
+  const apList = isAm ? drawPart('공항 지도', () => airportList(state.R), []) : [];
   if (isAm && !state.am) state.am = { icao: apList[0]?.icao, exc: false, sel: null, v: {} };
   if (isMap) { // 지도 탭: 모델은 판정이 바뀔 때(이륙시간 입력 등)만 다시 만들고, 확대·이동 상태는 탭을 오가도 유지
     if (!state.map) { const sv = store.get('nf.map', {}); state.map = { k: null, tx: 0, ty: 0, show: { rel: true, rev: true, exc: false, ...(sv.show || {}) }, layers: sv.layers || {}, sel: null }; }
@@ -304,10 +315,11 @@ function render() {
     return `<button type="button" class="chip firchip${n ? '' : ' dim'}" data-fir="${esc(k)}" title="${esc(k)} · 관련 ${c.rel} · 검토 ${c.rev} · 제외 ${c.exc}"><b>${esc(k)}</b> <span class="ft">${w.map(x => fmtZ(x[0], false)).join('/')}</span><span class="fcn ${c.rel ? 'r' : c.rev ? 'v' : ''}">${n}</span></button>`;
   };
   const tkoSet = validHHMM(state.tko || '');
-  const ic = findInitClimb(ofp);
+  const ic = drawPart('INITIAL 상승', () => findInitClimb(ofp), null);
   const plannedZ = ofp.etd != null ? fmtZ(ofp.etd, false).slice(0, 4) : '';
   let h = '';
   for (const w of ofp.warnings || []) h += `<div class="warn">${esc(w)}</div>`;
+  if (state.fails.length) h += `<div class="warn">읽지 못한 항목: ${state.fails.map(esc).join(' · ')} — ${FAIL_NOTE}</div>`;
   if (!notams.length) h += `<div class="warn">NOTAM 패키지를 찾지 못했습니다. NOTAM이 들어 있는 PDF도 함께 선택하세요.</div>`;
   h += `<div class="panel">
     <div class="flt">
@@ -316,8 +328,8 @@ function render() {
       ${((state.mel && state.mel.reg) || (state.rg && state.rg.ofpReg)) ? `<span class="reg" title="항공기 등록부호 (OFP)">${esc((state.mel && state.mel.reg) || state.rg.ofpReg)}</span>` : ''}
       <button type="button" id="goRest" class="tool-go noprint">교대 휴식 계획</button>
     </div>
-    ${state.rg ? renderRegCheck(state.rg) : ''}
-    ${state.ac ? renderAcft(state.ac) : ''}
+    ${state.rg ? drawPart('등록기호 대조', () => renderRegCheck(state.rg)) : ''}
+    ${state.ac ? drawPart('기체 차이', () => renderAcft(state.ac)) : ''}
     <div class="apnames">${airLine('출발', ofp.dep)}${airLine('도착', ofp.dest)}${airLine('교체', ofp.altn)}</div>
     <div class="flt sub">
       <span class="kv">날짜 <b>${ofp.date != null ? fmtZ(ofp.date).slice(0, 5) + String(new Date(ofp.date).getUTCFullYear()).slice(2) : '—'}</b></span>
@@ -326,7 +338,7 @@ function render() {
         placeholder="${plannedZ}" value="${esc(state.tko || '')}" aria-label="이륙시간 UTC HHMM"><b>Z</b>${tkoSet ? ' <button id="tkoClr" class="mini" title="계획 ETD로 되돌리기">계획으로</button>' : ''}</span>
       <span class="kv">ETA <b>${fmtZ(ctx.eta, false)}</b>${tkoSet ? ' <span class="chip">이륙 기준</span>' : ''}</span>
       <span class="kv">비행시간 <b>${ofp.flightMin != null ? `${Math.floor(ofp.flightMin / 60)}:${String(ofp.flightMin % 60).padStart(2, '0')}` : '—'}</b></span>
-      <span class="kv gbox" id="gateBar">${gateBar()}</span>
+      <span class="kv gbox" id="gateBar">${drawPart('게이트', gateBar, 'GATE 표시 실패')}</span>
     </div>
     <div class="flt sub">
       <span class="kv">ALTN <b>${esc(ofp.altn || '—')}</b></span>
@@ -361,7 +373,7 @@ function render() {
     <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg" id="grpAll" title="그룹 머리(FIR·공항)를 모두 접거나 펼칩니다"><button type="button" data-a="close"${state.q.trim() ? ' disabled' : ''}>모두 접기</button><button type="button" data-a="open"${state.q.trim() ? ' disabled' : ''}>모두 펼치기</button></div>`}
   </div>`;
-  h += isC3 ? `<div id="cont3">${renderCont3(c3, { ofp, ctx, fu })}</div>` : isNt ? `<div id="notice">${renderNotice(state.nt, { ofp, ctx, fu, blk: getBlk(ofp, fu), fpl: state.rg && state.rg.fpl })}</div>` : isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr, gate: state.gate, gateSt: state.gateSt, gateReg: ofpReg() }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx, state.ch)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx, getBlk(ofp, fu))}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : state.tab === 'alt' ? `${eraPanel(state.R)}<div id="list">${renderList()}</div>` : state.tab === 'secy' ? `<div id="secy">${renderSecy(notams, ofp, state.bfF && state.bfF.alert)}</div><div class="grp">원문 · 해석<span class="ln"></span></div><div id="list">${renderList()}</div>` : `<div id="list">${renderList()}</div>`;
+  h += drawPart((TABS.find(([k]) => k === state.tab) || [])[1] || state.tab, () => isC3 ? (c3.err ? `<div class="warn">3% Contingency Fuel 적용 여부를 읽지 못했습니다. ${FAIL_NOTE}</div>` : `<div id="cont3">${renderCont3(c3, { ofp, ctx, fu })}</div>`) : isNt ? `<div id="notice">${renderNotice(state.nt, { ofp, ctx, fu, blk: getBlk(ofp, fu), fpl: state.rg && state.rg.fpl })}</div>` : isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr, gate: state.gate, gateSt: state.gateSt, gateReg: ofpReg() }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx, state.ch)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx, getBlk(ofp, fu))}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : state.tab === 'alt' ? `${eraPanel(state.R)}<div id="list">${renderList()}</div>` : state.tab === 'secy' ? `<div id="secy">${renderSecy(notams, ofp, state.bfF && state.bfF.alert)}</div><div class="grp">원문 · 해석<span class="ln"></span></div><div id="list">${renderList()}</div>` : `<div id="list">${renderList()}</div>`);
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
   syncStickyTop(); updFirBar();
@@ -387,9 +399,9 @@ function render() {
     tko.onkeydown = e => { if (e.key === 'Enter') tko.blur(); };
     const clr = el.querySelector('#tkoClr'); if (clr) clr.onclick = () => apply('');
   }
-  if (isFuel && fuOk) bindFuel(el.querySelector('#fuel'), fu, v => { setBlk(ofp, fu, v); const y = scrollY; render(); scrollTo(0, y); });
-  if (isBp) bindBp(el.querySelector('#bp'), bpStore.data, bpUi(), bpHooks);
-  if (isBf && state.bf) bindBrief(el.querySelector('#brief'), state.bfF, briefG(), briefHooks(ofp));
+  if (isFuel && fuOk) bindPart('FUEL & LOAD', () => bindFuel(el.querySelector('#fuel'), fu, v => { setBlk(ofp, fu, v); const y = scrollY; render(); scrollTo(0, y); }));
+  if (isBp) bindPart('BP', () => bindBp(el.querySelector('#bp'), bpStore.data, bpUi(), bpHooks));
+  if (isBf && state.bf) bindPart('BRIEF', () => bindBrief(el.querySelector('#brief'), state.bfF, briefG(), briefHooks(ofp)));
   if (isAm && apList.length) bindAirMap(el.querySelector('#airmap'), state.R, state.am, airHooks()).catch(e => console.error('공항 지도 오류', e));
   if (isMap && state.mapM) bindMap(el.querySelector('#map'), state.mapM, state.map, mapHooks()).catch(e => console.error('지도 오류', e));
   for (const b of el.querySelectorAll('.mel-import, .bp-import')) b.onclick = () => $('#trFile').click();
@@ -693,7 +705,14 @@ function renderList() {
 }
 
 // 카드 본문(해석·원문) — 목록 카드와 지도 상세 패널이 같이 쓴다
-function cardBody(n, view) {
+function cardBody(n, view) { // 해석에 실패해도 원문은 반드시 보인다
+  try { return cardBody0(n, view); } catch (e) {
+    console.error('NOTAM 해석 실패', n.id, e);
+    return `<div class="body"><div class="warn">이 NOTAM을 해석하지 못했습니다. 원문으로 확인하세요.</div>${rawPane(n)}</div>`;
+  }
+}
+const rawPane = n => `<div class="orig"><div class="lbl">원문</div><pre>${esc(`${n.startTxt} - ${n.endTxt}${n.est ? ' EST' : ''}  ${n.loc} ${n.id}\n${n.raw}`)}</pre></div>`;
+function cardBody0(n, view) {
   if (n._Ir !== state.R) { n._I = interpret(n, state.R.ctx); n._Ir = state.R; } // 검색 입력 때 재해석 생략
   const I = n._I;
   if (!n._D) n._D = decodeBlock(n);
@@ -709,7 +728,7 @@ function cardBody(n, view) {
     <dl class="meta">${I.meta.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     <details class="gl" ${state.decOpen ? 'open' : ''}><summary>영문 디코딩 (ICAO·FAA 약어 풀이)</summary><div class="gloss">${n._D}</div></details>
   </div>`;
-  const raw = `<div class="orig"><div class="lbl">원문</div><pre>${esc(`${n.startTxt} - ${n.endTxt}${n.est ? ' EST' : ''}  ${n.loc} ${n.id}\n${n.raw}`)}</pre></div>`;
+  const raw = rawPane(n);
   return `<div class="body ${view === 'both' ? 'both' : ''}">${view === 'ko' ? ko : view === 'raw' ? raw : ko + raw}</div>`;
 }
 function card(n, compactDefault) {
