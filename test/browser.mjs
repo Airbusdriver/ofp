@@ -132,6 +132,32 @@ await step('WX 탭 ATIS: 키 저장, 공항 코드만 요청, 표시, 끊김·�
   await g.evaluate(() => document.documentElement.classList.add('night')); if (process.env.SHOT) await g.screenshot({ path: process.env.SHOT, fullPage: true });
   assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0); assert.deepEqual(errs.filter(e => !/api\.airframes\.io/.test(e)), []); await c.close();
 });
+await step('위반 주의 탭: 키 저장·자동 받기, 카드·원문·필터, 카드 없는 공항, 유효일, 잘못된 키', async () => {
+  const card = (lv, n, t, b, q) => ({ lv, n, t, b, d: '가상 설명', r: 'AD 2.20 · 1', q }), from = '2020-01-01T00:00Z', to = '2060-01-01T00:00Z', country = { name: '가상국', src: '가상', local: [{ k: '전이고도', v: '1 ft', r: 'ENR 1.7', q: 'DEMO TA' }], diff: [] };
+  const cards = x => ({ format: 'aip-cards-v1', icao: 'RKSI', name: '가상', cc: 'KR', kind: 'cards', ed: '2020-01-01', from, to, country, arr: [], dep: [{ name: '택시', cards: [card('M', false, '속도', '1 kt', 'DEMO SPEED TEXT'), card('R', true, '소음', '<b>2</b>', 'DEMO NOISE')] }], ...x });
+  const pack = (a, v) => ({ format: 'aip-cards-bundle-v1', index: { format: 'aip-cards-index-v1', airports: { RKSI: v } }, airports: { RKSI: a, WIII: { icao: 'WIII', kind: 'raw', from, to, text: 'WIII AD 2.20\nDEMO GROUND\nWIII AD 2.21\nDEMO QUIET', country } } });
+  let cur = pack(cards(), 'v1'), mode = 'ok'; const reqs = [];
+  const { c, g, errs } = await open(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,accept' };
+  await g.route('https://api.github.com/**', r => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    reqs.push(r.request()); if (mode !== 'ok') return r.fulfill({ status: +mode, headers: cors, body: '{}' });
+    r.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify(r.request().url().endsWith('/index.json') ? cur.index : cur) });
+  });
+  assert.match(await tab(g, 'rules'), /받은 카드가 없습니다/); assert.equal(reqs.length, 0, '키 없이 요청');
+  await g.click('[data-rl=set]'); await g.fill('#sRulesKey', 'demo-read-key'); await g.click('#sSaveRules'); await g.waitForSelector('.rl-b', { state: 'attached' }); await g.click('#sClose');
+  assert.deepEqual(reqs.map(r => new URL(r.url()).pathname.split('/').pop()), ['index.json', 'aip-cards-bundle.json']);
+  for (const r of reqs) { assert.equal(r.method(), 'GET'); assert.equal(new URL(r.url()).search, ''); assert.equal(r.headers().authorization, 'Bearer demo-read-key'); assert.ok(!r.headers().referer); }
+  assert.match(await g.innerText('.rl-ap'), /RKSI[\s\S]*WIII/); assert.match(await g.innerText('.rl-ok'), /유효한 AIP/); assert.ok((await g.innerText('#rules')).includes('<b>2</b>'), '글자 그대로 표시');
+  assert.ok(!await g.isVisible('text=DEMO SPEED TEXT')); await g.click('.rl-b >> nth=0'); assert.ok(await g.isVisible('text=DEMO SPEED TEXT'));
+  await g.click('[data-rlk=noise]'); assert.equal(await g.$$eval('.rl-b', x => x.length), 1); await g.click('[data-rlk=all]');
+  await g.click('[data-rla=arr]'); assert.match(await g.innerText('#rules'), /카드 정리 전/); await g.click('[data-rlf=raw21]'); assert.ok(await g.isVisible('text=DEMO QUIET'));
+  cur = pack(cards({ to: '2021-01-01T00:00Z' }), 'v2'); await g.click('[data-rl=get]'); await g.waitForSelector('#tabs button[data-t=rules]:has-text("판 확인")'); await g.click('[data-rla=dep]'); assert.match(await g.innerText('.rl-bad'), /유효하지 않은 AIP/);
+  const n = reqs.length; await g.click('[data-rl=get]'); await g.waitForFunction(() => !document.querySelector('[data-rl=get]').disabled); assert.equal(reqs.length, n + 1, '바뀐 것이 없으면 목록만');
+  mode = '404'; await g.click('[data-rl=get]'); await g.waitForFunction(() => /읽을 수 없습니다/.test(document.querySelector('#rlBar').textContent)); assert.ok(await g.isVisible('.rl-b >> nth=0'), '저장된 카드 유지');
+  await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#tabs button'); await tab(g, 'rules'); await g.waitForSelector('.rl-b');
+  await g.evaluate(() => document.documentElement.classList.add('night')); assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  assert.deepEqual(errs, []); await c.close();
+});
 if (kind === 'chromium') await step('오프라인에서 다시 열린다', async () => { // webkit 자동화는 오프라인 서비스워커 시험을 지원하지 않는다
   const { c, g } = await open(); await g.evaluate(async () => { await navigator.serviceWorker.register('./sw.js'); await navigator.serviceWorker.ready; });
   await g.waitForTimeout(1500); await c.setOffline(true); await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#tabs button'); for (const t of await tabIds(g)) await tab(g, t); await c.close();
