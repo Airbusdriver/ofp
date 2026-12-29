@@ -591,7 +591,7 @@ html.addons-on header{flex:none}
 .tl-bar{flex:1;display:flex;gap:2px;height:24px}.tl-bar i{border-radius:4px;background:#bcd7ef}.tl-bar i.r{background:#0b7a2c}
 html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2c}
 .flt .tool-go{margin-left:auto;align-self:center;min-height:44px;border-color:var(--acc);color:var(--acc);background:var(--panel);font-weight:600}
-/* 위반 주의 */
+/* AIP */
 #rules{word-break:keep-all;overflow-wrap:anywhere}#rules [hidden]{display:none}
 .rl-ap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}.rl-ap button{text-align:left;min-height:62px;padding:9px 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel)}.rl-ap span{display:block;font-size:13px}.rl-ap b{font-size:18px}
 .rl-ap button.on,.rl-fl button.on{background:var(--acc);border-color:var(--acc);color:#fff}html.night .rl-ap button.on,html.night .rl-fl button.on{color:#000}
@@ -681,7 +681,7 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
     <div class="h">BP 탭에 표시할 정리 파일(.html)입니다. 이 기기에만 저장되며, 새 파일을 불러오면 내용이 바뀝니다.</div>
     <span class="note" id="bpInfo"></span><span><button id="sImportBp" type="button">Best Practice 불러오기</button> <button id="sClearBp" type="button">지우기</button></span>
   </div>
-  <h3 style="margin:18px 0 8px">위반 주의 카드</h3>
+  <h3 style="margin:18px 0 8px">AIP 카드</h3>
   <div class="frm">
     <div class="h">GitHub 저장소 aip-cards만 읽을 수 있는 키입니다. 이 기기에만 저장됩니다. 넣으면 앱이나 OFP를 열 때 키만 GitHub로 보내 새 카드가 있는지 확인하고 받습니다. 공항·편명·항로는 보내지 않습니다. 키가 없으면 카드 파일(.json)을 불러와도 됩니다.</div>
     <label for="sRulesKey">읽기 전용 키</label><input id="sRulesKey" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="붙여넣기">

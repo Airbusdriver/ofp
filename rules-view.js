@@ -1,4 +1,4 @@
-// rules-view.js — '위반 주의' 탭 화면
+// rules-view.js — 'AIP' 탭 화면
 import { esc } from './interp.js';
 import { allCards } from './rules.js';
 

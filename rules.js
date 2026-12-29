@@ -1,4 +1,4 @@
-// rules.js — '위반 주의' 탭 자료: 출발·도착 공항 AIP에서 고른 규칙 카드
+// rules.js — 'AIP' 탭 자료: 출발·도착 공항 AIP에서 고른 규칙 카드
 // 카드는 비공개 저장소(aip-cards)에 있다. AIP 원문이 들어 있으므로 이 공개 저장소에는 넣지 않는다.
 // 설정에 읽기 전용 키를 넣은 경우에만 api.github.com에서 받는다(사용자 결정 2026-12-29). 보내는 것은 키뿐이다:
 // 모든 공항 카드를 한 묶음으로 받으므로 공항 코드·편명·날짜·항로는 요청에 들어가지 않는다. 받은 카드는 이 기기에만 저장한다.
@@ -25,19 +25,19 @@ const okAirport = (k, a) => a && a.icao === k && /^[A-Z]{4}$/.test(k) && Number.
 /** 형식이 하나라도 다르면 통째로 거절한다(이전 자료를 그대로 쓴다) */
 export function checkBundle(d) {
   const e = d && d.format === 'aip-cards-bundle-v1' && d.airports && Object.entries(d.airports);
-  if (!e || !e.length || !d.index?.airports || !e.every(([k, a]) => okAirport(k, a))) throw new Error('위반 주의 카드 파일이 아니거나 형식이 다릅니다');
+  if (!e || !e.length || !d.index?.airports || !e.every(([k, a]) => okAirport(k, a))) throw new Error('AIP 카드 파일이 아니거나 형식이 다릅니다');
   return d;
 }
 const same = (a, b) => JSON.stringify(a?.airports || 0) === JSON.stringify(b?.airports || 1);
 
 export const rulesStore = {
   data: null,
-  async load() { try { const d = await tx('readonly', s => s.get(KEY)); this.data = d ? checkBundle(d) : null; } catch (e) { console.warn('위반 주의 카드 읽기 실패', e); this.data = null; } return this.data; },
+  async load() { try { const d = await tx('readonly', s => s.get(KEY)); this.data = d ? checkBundle(d) : null; } catch (e) { console.warn('AIP 카드 읽기 실패', e); this.data = null; } return this.data; },
   async put(d) {
     checkBundle(d); const x = { ...d, at: Date.now() };
     try { await tx('readwrite', s => s.put(x, KEY)); } catch (e) { throw new Error(`기기에 저장하지 못했습니다 (${e.message || e})`); }
     this.data = x; try { await navigator.storage?.persist?.(); } catch { }
-    return `위반 주의 카드 ${Object.keys(x.airports).length}개 공항 불러옴`;
+    return `AIP 카드 ${Object.keys(x.airports).length}개 공항 불러옴`;
   },
   async clear() { await tx('readwrite', s => s.clear()); this.data = null; },
 };

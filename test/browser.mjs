@@ -132,7 +132,7 @@ await step('WX 탭 ATIS: 키 저장, 공항 코드만 요청, 표시, 끊김·�
   await g.evaluate(() => document.documentElement.classList.add('night')); if (process.env.SHOT) await g.screenshot({ path: process.env.SHOT, fullPage: true });
   assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0); assert.deepEqual(errs.filter(e => !/api\.airframes\.io/.test(e)), []); await c.close();
 });
-await step('위반 주의 탭: 키 저장·자동 받기, 카드·원문·필터, 카드 없는 공항, 유효일, 잘못된 키', async () => {
+await step('AIP 탭: 키 저장·자동 받기, 카드·원문·필터, 카드 없는 공항, 유효일, 잘못된 키', async () => {
   const card = (lv, n, t, b, q) => ({ lv, n, t, b, d: '가상 설명', r: 'AD 2.20 · 1', q }), from = '2020-01-01T00:00Z', to = '2060-01-01T00:00Z', country = { name: '가상국', src: '가상', local: [{ k: '전이고도', v: '1 ft', r: 'ENR 1.7', q: 'DEMO TA' }], diff: [] };
   const cards = x => ({ format: 'aip-cards-v1', icao: 'RKSI', name: '가상', cc: 'KR', kind: 'cards', ed: '2020-01-01', from, to, country, arr: [], dep: [{ name: '택시', cards: [card('M', false, '속도', '1 kt', 'DEMO SPEED TEXT'), card('R', true, '소음', '<b>2</b>', 'DEMO NOISE')] }], ...x });
   const pack = (a, v) => ({ format: 'aip-cards-bundle-v1', index: { format: 'aip-cards-index-v1', airports: { RKSI: v } }, airports: { RKSI: a, WIII: { icao: 'WIII', kind: 'raw', from, to, text: 'WIII AD 2.20\nDEMO GROUND\nWIII AD 2.21\nDEMO QUIET', country } } });
