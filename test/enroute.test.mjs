@@ -1,0 +1,37 @@
+// 경유 FIR: 순서·시각·조건 카드·로그온 (가상 카드 — 실제 규정이 아니다)
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { DEMO, parse as load } from './helpers.mjs';
+import { enrouteList, okFir, manualAge } from '../enroute.js';
+import { renderEnroute } from '../enroute-view.js';
+import { checkBundle } from '../rules.js';
+
+const C = (t, o) => ({ lv: 'M', t, b: '<b>', d: '', r: 'DEMO-1', p: [1], ...o }), hm = t => new Date(t).toISOString().slice(11, 16);
+const FIR = { src: '가상', asof: '2030-01-01', todo: { VH: ['가상국', 'PDF 1 – 2'] },
+  firs: { RKRR: { name: '가', st: 'KR', log: { a: 'AAAA', b: [15, 15], n: '', r: '', p: [] } }, ZSHA: { name: '나', st: 'CN', log: { a: 'BBBB', b: [30, 10], n: '', r: '', p: [] } }, WIIF: { name: '다', st: 'ID', log: { a: 'CCCC', b: [15, 15], h: ['0000', '0001'], n: '', r: '', p: [] } } },
+  states: { KR: { name: '가국', cards: [C('KR 공통')], em: [] }, CN: { name: '나국', cards: [C('들어갈 때', { into: ['TESTB', 'CN'], lev: [1, 2] }), C('반대 방향', { into: ['TESTB', 'KR'] }), C('순서', { seq: ['TESTB', 'DEMOC'] }), C('거꾸로', { seq: ['DEMOC', 'TESTB'] }), C('다른 FIR', { f: ['ZBPE'] }), C('공통')], em: [C('비상')] }, ID: { name: '다국', none: '없음 안내' } } };
+
+test('경유 FIR 순서 · 조건 · 로그온', () => {
+  const { ofp, ctx } = load(DEMO), l = enrouteList(FIR, ofp, ctx), [kr, cn, vh, id] = l;
+  assert.deepEqual(l.map(r => r.icao), ['RKRR', 'ZSHA', 'VHHK', 'WIIF']);
+  assert.ok(kr.first && id.last && !cn.first); assert.equal(cn.t - ctx.etd, 30 * 60000); assert.equal(cn.in, 'TESTB'); assert.equal(cn.to, 'DEMOC');
+  assert.deepEqual(cn.cards.map(c => c.t), ['들어갈 때', '순서', '공통']); assert.deepEqual(cn.cards[0].plan.st, 'no'); // 배정 고도가 계획과 다르면 알린다
+  const fl = ofp.wpts.find(w => w.name === 'TESTB').fl, f2 = structuredClone(FIR); f2.states.CN.cards[0].lev = [fl + 1]; assert.equal(enrouteList(f2, ofp, ctx)[1].cards[0].plan.st, 'ok'); // 미터 환산 ±1
+  assert.equal(kr.lg.txt, '이륙 전'); assert.equal(hm(cn.lg.from), hm(ctx.etd)); assert.equal(cn.t - cn.lg.to, 10 * 60000); // 이륙 전으로 넘어가지 않는다
+  assert.equal(vh.state, null); assert.equal(vh.todo[0], '가상국'); assert.equal(id.lg.st, 'none');
+  const late = enrouteList(FIR, ofp, { ...ctx, etd: ctx.etd + 36e5, eto: c => ctx.eto(c) + 36e5, firWin: Object.fromEntries(Object.entries(ctx.firWin).map(([k, w]) => [k, w.map(x => x.map(t => t + 36e5))])) });
+  assert.equal(late[1].lg.to - cn.lg.to, 36e5); assert.equal(late[1].cards.length, 3);
+});
+test('경유 FIR 대상 항로 · 운용시간', () => {
+  const { ofp, ctx } = load(DEMO), f = structuredClone(FIR), at = (o, k = 1) => { f.firs.ZSHA.log = { b: [15, 15], n: '', r: '', p: [], ...o }; return enrouteList(f, ofp, ctx)[k].lg; };
+  assert.equal(at({ a: 'X', awy: ['ZZ999'] }).st, 'na'); assert.equal(at({}).st, 'na');
+  const t = enrouteList(f, ofp, ctx)[1], p = ms => hm(ms).replace(':', '');
+  assert.equal(at({ a: 'X', h: [p(t.t - 9e5), p(t.t + 9e5)] }).st, 'ok'); assert.equal(at({ a: 'X', h: [p(t.out + 6e5), p(t.out + 12e5)] }).st, 'off'); assert.equal(at({ a: 'X', h: [p(t.t + 6e5), p(t.out)] }).open, t.t + 6e5);
+});
+test('경유 FIR 화면 · 형식 검사', () => {
+  const { ofp, ctx } = load(DEMO), l = enrouteList(FIR, ofp, ctx), h = k => renderEnroute(FIR, l, k, ctx.etd);
+  assert.ok(h('ZSHA').includes('&lt;b&gt;') && !h('ZSHA').includes('<b><')); assert.match(h('VHHK'), /정리 전[\s\S]*PDF 1 – 2/); assert.match(h('WIIF'), /없음 안내/); assert.match(renderEnroute(undefined, l, '', 0), /새로 받기/); assert.match(renderEnroute(FIR, [], '', 0), /읽지 못했습니다/);
+  assert.equal(manualAge('2030-01-01', Date.parse('2030-02-01'), 0), 31); assert.match(renderEnroute({ ...FIR, asof: '2020-01-01' }, l, 'ZSHA', ctx.etd), /일째입니다/);
+  assert.ok(okFir(FIR)); assert.ok(!okFir({ ...FIR, states: { KR: { name: 'x' } } })); assert.ok(!okFir(null));
+  const b = { format: 'aip-cards-bundle-v1', index: { airports: { RKSI: 'v' } }, airports: { RKSI: { icao: 'RKSI', kind: 'raw', from: '2030-01-01', to: '2030-02-01', text: '' } } };
+  assert.ok(checkBundle(b) && checkBundle({ ...b, fir: FIR })); assert.throws(() => checkBundle({ ...b, fir: { firs: 1 } }));
+});
