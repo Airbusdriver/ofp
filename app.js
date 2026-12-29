@@ -16,6 +16,7 @@ import { melStore, isManualFile, label as melLabel } from './meldb.js';
 import { bpStore, isBpFile, bpCount } from './bp.js';
 import { renderBp, bindBp } from './bp-view.js';
 import { rulesStore, isRulesFile, syncRules, rulesErr, rulesPair, rulesCount } from './rules.js';
+import { jeppStore, isJeppFile } from './jepp.js';
 import { rulesUi, rulesBar, renderRules, bindRules } from './rules-view.js';
 import { parseWx } from './wx.js';
 import { renderWx } from './wx-view.js';
@@ -48,7 +49,7 @@ import { trStore } from './trfile.js';
 import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.49.1';
+const APP_VERSION = '1.50.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -292,7 +293,7 @@ function render() {
   { const ov = drawPart('SR 차트', () => chartOver(state.ch), null); if (ov && ov.segs.length) tabN.sr += ` 중첩${ov.segs.length}`; }
   tabN.brief = state.bf ? `${Object.values(state.bfF?.ck || {}).filter(Boolean).length}/${CHECKLIST.length}` : '?'; // 누락 체크 개수
   const rlPair = drawPart('AIP', () => rulesPair(rulesStore.data, ofp, ctx), []);
-  tabN.rules = drawPart('AIP', () => rulesCount(rulesStore.data, rlPair), '?');
+  tabN.rules = drawPart('AIP', () => rulesCount(rulesStore.data, rlPair, !!jeppStore.data), '?');
   tabN.bp = drawPart('BP', () => bpCount(bpStore.data, bpUi()), '?');
   const hasSecy = secyNotams(notams).length > 0, secyLv = hasSecy ? drawPart('SECURITY', () => secyDepLevel(notams, ofp), null) : null;
   tabN.secy = !hasSecy ? '' : secyLv ? `ALERT ${secyLv}` : secyNotams(notams).length;
@@ -380,7 +381,7 @@ function render() {
     <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg" id="grpAll" title="그룹 머리(FIR·공항)를 모두 접거나 펼칩니다"><button type="button" data-a="close"${state.q.trim() ? ' disabled' : ''}>모두 접기</button><button type="button" data-a="open"${state.q.trim() ? ' disabled' : ''}>모두 펼치기</button></div>`}
   </div>`;
-  h += drawPart((TABS.find(([k]) => k === state.tab) || [])[1] || state.tab, () => isC3 ? (c3.err ? `<div class="warn">3% Contingency Fuel 적용 여부를 읽지 못했습니다. ${FAIL_NOTE}</div>` : `<div id="cont3">${renderCont3(c3, { ofp, ctx, fu })}</div>`) : isNt ? `<div id="notice">${renderNotice(state.nt, { ofp, ctx, fu, blk: getBlk(ofp, fu), fpl: state.rg && state.rg.fpl })}</div>` : isRl ? `<div id="rules">${renderRules(rulesStore.data, rlPair, state.rl, rulesBar(rl), c => airName(c)?.ko || '')}</div>` : isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr, gate: state.gate, gateSt: state.gateSt, gateReg: ofpReg() }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx, state.ch)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx, getBlk(ofp, fu))}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : state.tab === 'alt' ? `${eraPanel(state.R)}<div id="list">${renderList()}</div>` : state.tab === 'secy' ? `<div id="secy">${renderSecy(notams, ofp, state.bfF && state.bfF.alert)}</div><div class="grp">원문 · 해석<span class="ln"></span></div><div id="list">${renderList()}</div>` : `<div id="list">${renderList()}</div>`);
+  h += drawPart((TABS.find(([k]) => k === state.tab) || [])[1] || state.tab, () => isC3 ? (c3.err ? `<div class="warn">3% Contingency Fuel 적용 여부를 읽지 못했습니다. ${FAIL_NOTE}</div>` : `<div id="cont3">${renderCont3(c3, { ofp, ctx, fu })}</div>`) : isNt ? `<div id="notice">${renderNotice(state.nt, { ofp, ctx, fu, blk: getBlk(ofp, fu), fpl: state.rg && state.rg.fpl })}</div>` : isRl ? `<div id="rules">${renderRules(rulesStore.data, rlPair, state.rl, rulesBar(rl), c => airName(c)?.ko || '', jeppStore.data)}</div>` : isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr, gate: state.gate, gateSt: state.gateSt, gateReg: ofpReg() }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx, state.ch)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx, getBlk(ofp, fu))}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : state.tab === 'alt' ? `${eraPanel(state.R)}<div id="list">${renderList()}</div>` : state.tab === 'secy' ? `<div id="secy">${renderSecy(notams, ofp, state.bfF && state.bfF.alert)}</div><div class="grp">원문 · 해석<span class="ln"></span></div><div id="list">${renderList()}</div>` : `<div id="list">${renderList()}</div>`);
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
   syncStickyTop(); updFirBar();
@@ -436,16 +437,21 @@ async function loadRules() {
 }
 function autoRules() { if (rl.key && !rl.stop && Date.now() >= rl.next && navigator.onLine !== false) loadRules(); }
 addEventListener('online', autoRules);
-const rulesHooks = { rerender: redrawRules, sync: () => loadRules(), settings: () => { openSettings(); $('#sRulesKey').focus(); }, file: () => $('#trFile').click() };
-function rulesInfo() { const d = rulesStore.data; $('#rulesInfo').textContent = `${rl.key ? `저장된 키: 끝자리 ${rl.key.slice(-4)}` : '저장된 키 없음'} · ${d ? `카드 ${Object.keys(d.airports).length}개 공항` : '받은 카드 없음'}${rl.err ? ` · ${rl.err}` : ''}`; }
-rulesStore.load().then(d => { rulesInfo(); if (d) redrawRules(); autoRules(); });
+const rulesHooks = { rerender: redrawRules, sync: () => loadRules(), settings: () => { openSettings(); $('#sRulesKey').focus(); }, file: () => $('#trFile').click(), img: p => jeppStore.img(p) };
+function rulesInfo() { const d = rulesStore.data; $('#rulesInfo').textContent = `${rl.key ? `저장된 키: 끝자리 ${rl.key.slice(-4)}` : '저장된 키 없음'} · ${d ? `카드 ${Object.keys(d.airports).length}개 공항` : '받은 카드 없음'}${rl.err ? ` · ${rl.err}` : ''}`; const j = jeppStore.data; $('#jeppInfo').textContent = j ? `Jeppesen ${Object.keys(j.states).length}개 나라 · ${j.made} 자료` : '불러온 Jeppesen 자료 없음'; }
+Promise.all([rulesStore.load(), jeppStore.load()]).then(([d, j]) => { rulesInfo(); if (d || j) redrawRules(); autoRules(); });
 $('#sSaveRules').onclick = () => {
   const v = $('#sRulesKey').value.trim(); if (!v) { alert('GitHub 키를 붙여넣은 뒤 저장해 주세요.'); return; }
   rl.key = v; rl.stop = false; rl.err = ''; rl.next = 0; $('#sRulesKey').value = '';
   if (!store.set('nf.rulesKey', v)) alert('이 기기에 키를 저장하지 못했습니다. 앱을 닫으면 다시 넣어야 합니다.');
   rulesInfo(); loadRules();
 };
-$('#sImportRules').onclick = () => $('#trFile').click();
+$('#sImportRules').onclick = $('#sImportJepp').onclick = () => $('#trFile').click();
+$('#sClearJepp').onclick = async () => {
+  if (!jeppStore.data || !confirm('이 기기에 저장된 Jeppesen 자료를 지울까요?')) return;
+  try { await jeppStore.clear(); } catch (e) { alert(`지우지 못했습니다: ${e.message || e}`); }
+  rulesInfo(); redrawRules();
+};
 $('#sClearRules').onclick = async () => {
   if (!rl.key && !rulesStore.data || !confirm('이 기기에 저장된 AIP 카드와 키를 지울까요?')) return;
   Object.assign(rl, { key: '', at: null, err: '' }); store.set('nf.rulesKey', ''); store.set('nf.rulesAt', null);
@@ -871,6 +877,7 @@ async function importTranslations(files) { // 번역 파일, MEL·CDL 데이터 
       const text = await f.text();
       if (isBpFile(text)) { msgs.push(`${f.name}: ${await bpStore.import(text, f.name)}`); bpIn = true; continue; }
       if (isRulesFile(text)) { msgs.push(`${f.name}: ${await rulesStore.put(JSON.parse(text))}`); rlIn = true; continue; }
+      if (isJeppFile(text)) { msgs.push(`${f.name}: ${await jeppStore.put(JSON.parse(text))}`); rlIn = true; continue; }
       if (isManualFile(text)) { msgs.push(`${f.name}: ${await melStore.import(JSON.parse(text))}`); melIn = true; continue; }
       const r = trStore.importText(text); msgs.push(`${f.name}: ${r.added}건 불러옴${r.flight ? ` (${r.flight})` : ''}`);
     } catch (e) { msgs.push(`${f.name}: ${e.message}`); }

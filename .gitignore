@@ -11,6 +11,9 @@ to-translate.json
 *_cdl.json
 # 위반 주의 카드 (AIP 원문 포함, 비공개 저장소 aip-cards에만 둔다)
 *aip-cards*.json
+# Jeppesen 자료 (회사 매뉴얼 원문)
+*_jepp.json
+*_jepp_spec.json
 # Best Practice 정리 파일 (회사 절차·편조 후기)
 *Best_Practice*.html
 

@@ -158,6 +158,26 @@ await step('AIP 탭: 키 저장·자동 받기, 카드·원문·필터, 카드 �
   await g.evaluate(() => document.documentElement.classList.add('night')); assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   assert.deepEqual(errs, []); await c.close();
 });
+await step('AIP 탭 Jeppesen: 불러오기, 나란히 보기, 다름·JEPP만·바뀜 표시, 원문·그림, 유지·지우기', async () => {
+  const { c, g, errs } = await open(), from = '2020-01-01T00:00Z', to = '2060-01-01T00:00Z', L = (k, v, q) => ({ k, v, r: 'ENR 1.1', q });
+  const country = { name: '가상국', src: '가상', local: [L('같은 항목', '1 ft', 'DEMO SAME'), L('다른 항목', '2 kt', 'DEMO AIP TWO'), L('바뀐 항목', '3 kt', 'DEMO NEW TEXT'), L('새 항목', '4 kt', 'DEMO FOUR')], diff: [] };
+  const cards = { format: 'aip-cards-bundle-v1', index: { airports: { RKSI: 'x' } }, airports: { RKSI: { icao: 'RKSI', name: '가상', cc: 'KR', kind: 'cards', ed: '2020-01-01', from, to, country, dep: [], arr: [] } } };
+  const J = (k, st, aq, v, q) => ({ k, st, n: st === 'diff' ? '가상 차이 설명' : '', a: aq && { v: '-', r: 'ENR 1.1', q: aq }, j: { p: 7, v, q } }), png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const jepp = { format: 'jepp-rules-v1', src: '가상 매뉴얼', made: '2026-01-02', cmpAt: '2026-01-02', img: { 7: png }, states: { KR: { name: '가상국', prefix: ['RK'], pages: [{ p: 7, l: 'ATC DEMO-1', d: '1 JAN 26', e: '2 JAN', t: 'DEMO PAGE <b>TEXT</b>' }], cmp: [J('같은 항목', 'same', 'DEMO  SAME', '1 ft', 'JQ ONE'), J('다른 항목', 'diff', 'DEMO AIP TWO', '9 kt', 'JQ TWO'), J('바뀐 항목', 'same', 'DEMO OLD TEXT', '3 kt', 'JQ THREE'), J('저쪽만', 'jepp', null, '5 kt', 'JQ FIVE')] }, ID: { name: '가상국2', prefix: ['WI'], pages: [{ p: 8, l: 'ATC DEMOB-1', d: '', e: '', t: 'SECOND STATE' }], cmp: [] } } };
+  const put = async (name, d) => { await g.setInputFiles('#trFile', { name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(d)) }); await g.waitForTimeout(500); };
+  let said = ''; g.on('dialog', x => { said = x.message(); x.accept().catch(() => { }); }); // 앱의 안내 창(open()에서 처리하면 무시)
+  await put('a.json', jepp); assert.match(await g.innerText('#tabs button[data-t=rules]'), /JEPP/); await tab(g, 'rules'); await g.click('[data-rla=arr]'); await g.click('[data-rlf=jepp]'); await g.click('[data-rlf=jp8]'); assert.ok(await g.isVisible('text=SECOND STATE'), 'AIP 카드가 없어도 원문'); assert.match(await g.innerText('#rules'), /아직 AIP와 대조하지 않았습니다/);
+  await put('b.json', cards); await g.click('[data-rla=dep]'); assert.match(await g.innerText('[data-rlf=loc]'), /5건 · JEPP와 다름 1 · 다시 대조 1 · JEPP만 1/); await g.click('[data-rlf=loc]');
+  const r = await g.$$eval('.rl-r:has(> b)', x => x.map(y => y.innerText.replace(/\s+/g, ' ')));
+  assert.match(r[0], /다른 항목 AIP와 JEPP 다름 AIP 2 kt JEPP 9 kt 가상 차이 설명 AIP · ENR 1\.1 · 2020-01-01판 DEMO AIP TWO JEPP · ATC DEMO-1 · 개정 1 JAN 26 · 발효 2 JAN JQ TWO/);
+  assert.match(r[1], /바뀐 항목 AIP가 바뀜/); assert.match(r[2], /저쪽만 JEPP만 5 kt/); assert.match(r[3], /같은 항목 AIP와 JEPP 같음/); assert.match(r[4], /새 항목 JEPP 대조 전/);
+  assert.equal(await g.$$eval('.rl-im img', x => x.length), 0, '펼치기 전에는 그림을 읽지 않는다'); await g.click('[data-rlf=jepp]'); await g.click('[data-rlf=jp7]'); await g.waitForSelector('.rl-im img'); assert.ok((await g.innerText('.rl-jp')).includes('<b>TEXT</b>'), '글자 그대로');
+  await put('c.json', { ...jepp, made: 'x' }); assert.match(said, /형식이 다릅니다/); assert.ok(await g.isVisible('.rl-jp'), '잘못된 파일이면 이전 자료 유지');
+  await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#tabs button'); await tab(g, 'rules'); await g.waitForSelector('[data-rlf=jepp]');
+  await g.click('[data-rlf=loc]'); await g.evaluate(() => document.documentElement.classList.add('night')); assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  await g.evaluate(() => document.querySelector('#sClearJepp').click()); await g.waitForFunction(() => !document.querySelector('[data-rlf=jepp]')); assert.ok(await g.isVisible('[data-rlf=loc]'), 'AIP 카드는 남는다');
+  assert.deepEqual(errs, []); await c.close();
+});
 if (kind === 'chromium') await step('오프라인에서 다시 열린다', async () => { // webkit 자동화는 오프라인 서비스워커 시험을 지원하지 않는다
   const { c, g } = await open(); await g.evaluate(async () => { await navigator.serviceWorker.register('./sw.js'); await navigator.serviceWorker.ready; });
   await g.waitForTimeout(1500); await c.setOffline(true); await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#tabs button'); for (const t of await tabIds(g)) await tab(g, t); await c.close();
