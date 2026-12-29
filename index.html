@@ -591,9 +591,9 @@ html.addons-on header{flex:none}
 .tl-bar{flex:1;display:flex;gap:2px;height:24px}.tl-bar i{border-radius:4px;background:#bcd7ef}.tl-bar i.r{background:#0b7a2c}
 html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2c}
 .flt .tool-go{margin-left:auto;align-self:center;min-height:44px;border-color:var(--acc);color:var(--acc);background:var(--panel);font-weight:600}
-/* AIP */
+/* AIP/JEPP */
 #rules{word-break:keep-all;overflow-wrap:anywhere}#rules [hidden]{display:none}
-.rl-ap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}.rl-ap button{text-align:left;min-height:62px;padding:9px 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel)}.rl-ap span{display:block;font-size:13px}.rl-ap b{font-size:18px}
+.rl-ap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,3fr) minmax(0,5fr);gap:10px;margin-bottom:10px}.rl-ap button{text-align:left;min-height:62px;padding:9px 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel)}.rl-ap span{display:block;font-size:13px}.rl-ap b{font-size:18px}
 .rl-ap button.on,.rl-fl button.on{background:var(--acc);border-color:var(--acc);color:#fff}html.night .rl-ap button.on,html.night .rl-fl button.on{color:#000}
 .rl-top{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-bottom:10px}
 .rl-ok,.rl-warn,.rl-bad{display:flex;flex-wrap:wrap;gap:2px 14px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 16px;margin-bottom:10px;font-size:14px}.rl-ok b{color:var(--rel)}
@@ -607,6 +607,10 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
 .rl-big{display:block;font-size:22px;line-height:1.25;font-weight:700;letter-spacing:-.4px}.rl-d{display:block;font-size:14px;margin-top:4px}.rl-prev{display:block;font-size:13px;color:var(--rev);margin-top:4px}
 .rl-f{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:13px;color:var(--muted)}.rl-more{color:var(--acc);font-weight:600;font-size:13px;white-space:nowrap}
 .rl-q{border-top:1px solid var(--line);background:var(--soft);padding:12px 16px}.rl-src{white-space:pre-line;font-size:14px;line-height:1.6;word-break:normal;-webkit-user-select:text;user-select:text}.rl-s{font-size:13px;color:var(--muted)}.rl-raw{padding:12px 16px}
+.en-fs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-bottom:14px}.en-fs button{text-align:left;min-height:64px;padding:7px 12px;border-radius:12px;background:var(--panel)}.en-fs b{display:block;font-size:17px}.en-fs span{display:block;font-size:13px;line-height:1.35}.en-fs button.on{background:var(--acc);border-color:var(--acc);color:#fff}html.night .en-fs button.on{color:#000}
+.en-hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin-bottom:8px}.en-hd b{font-size:21px}.en-hd span{font-size:15px;color:var(--muted)}.en-h{font-size:17px;margin:18px 0 8px}
+.en-c{padding:12px 16px}.en-pl{display:block;font-size:15px;font-weight:700;margin-top:4px}.en-pl.ok{color:var(--rel)}.en-pl.no{color:var(--rev)}
+.en-lt{width:100%;border-collapse:collapse;font-size:14px}.en-lt th,.en-lt td{text-align:left;vertical-align:top;padding:9px 8px;border-bottom:1px solid var(--line)}.en-lt th:first-child{padding-left:16px}.en-lt thead th{font-size:13px;color:var(--muted);font-weight:600}.en-lt tbody th,.en-ad,.en-wh{font-weight:700;white-space:nowrap}.en-lg{font-size:15px;margin-bottom:10px}.en-none .en-wh{color:var(--muted);font-weight:400}.en-ok .en-wh{color:var(--acc)}.en-off .en-wh{color:var(--rev)}.en-na .en-wh{color:var(--muted);font-weight:400;white-space:normal}
 .rl-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:8px;margin-top:6px}.rl-s2{border:1px solid var(--line);border-radius:8px;background:var(--soft);padding:8px 12px;min-width:0}
 .rl-Jx{color:var(--rev);border-color:var(--rev);background:var(--rev-bg)}.rl-Jj{color:var(--acc);border-color:var(--acc)}.rl-Js{color:var(--rel);border-color:var(--rel)}.rl-Ja{color:var(--muted);border-color:var(--line)}
 .rl-ab{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:6px 0}.rl-ab span{font-size:12px;font-weight:700;color:var(--muted);line-height:21px}.rl-nt{margin:4px 0;font-weight:600}.rl-late{color:var(--rev);font-weight:600}
@@ -686,7 +690,7 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
     <div class="h">BP 탭에 표시할 정리 파일(.html)입니다. 이 기기에만 저장되며, 새 파일을 불러오면 내용이 바뀝니다.</div>
     <span class="note" id="bpInfo"></span><span><button id="sImportBp" type="button">Best Practice 불러오기</button> <button id="sClearBp" type="button">지우기</button></span>
   </div>
-  <h3 style="margin:18px 0 8px">AIP 카드</h3>
+  <h3 style="margin:18px 0 8px">AIP · 경유 FIR 카드</h3>
   <div class="frm">
     <div class="h">GitHub 저장소 aip-cards만 읽을 수 있는 키입니다. 이 기기에만 저장됩니다. 넣으면 앱이나 OFP를 열 때 키만 GitHub로 보내 새 카드가 있는지 확인하고 받습니다. 공항·편명·항로는 보내지 않습니다. 키가 없으면 카드 파일(.json)을 불러와도 됩니다.</div>
     <label for="sRulesKey">읽기 전용 키</label><input id="sRulesKey" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="붙여넣기">

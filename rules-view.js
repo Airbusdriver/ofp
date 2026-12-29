@@ -1,7 +1,8 @@
-// rules-view.js — 'AIP' 탭 화면
+// rules-view.js — 'AIP/JEPP' 탭 화면: 출발 / 경유 FIR / 도착
 import { esc } from './interp.js';
 import { allCards } from './rules.js';
 import { jeppState, mergeJepp, restJepp } from './jepp.js';
+import { renderEnroute } from './enroute-view.js';
 
 const LV = { M: '의무', R: '권고' };
 const day = s => { const d = new Date(typeof s === 'number' ? s : Date.parse(s)); return `${String(d.getUTCDate()).padStart(2, '0')} ${['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
@@ -9,7 +10,7 @@ const hm = s => { const d = new Date(typeof s === 'number' ? s : Date.parse(s));
 const FILT = [['all', '전체', () => true], ['must', '의무만', c => c.lv === 'M'], ['noise', '소음만', c => c.n]];
 
 /** 한 번 연 탭의 보기 상태. 새 OFP를 열면 새로 만든다 */
-export const rulesUi = () => ({ ap: 'dep', f: 'all', open: new Set(), fold: new Set() });
+export const rulesUi = () => ({ ap: 'dep', fir: '', f: 'all', open: new Set(), fold: new Set() });
 
 export function rulesBar(s, now = Date.now()) {
   if (!s.key) return '<span class="note">설정에 읽기 전용 키를 넣으면 새 카드를 자동으로 받습니다.</span> <button type="button" class="mini noprint" data-rl="set">키 입력</button>';
@@ -69,12 +70,14 @@ function rawBody(a, ui) {
   return `<div class="rl-warn"><b>카드 정리 전</b><span>이 공항은 아직 카드로 정리하지 않았습니다. AIP 원문을 그대로 보여줍니다.</span></div>` + p.map(x => { const n = /AD 2\.(2\d)/.exec(x)?.[1] || ''; return fold(ui, `raw${n}`, `AD 2.${n} ${nm[n] || ''}`, `${x.trim().split('\n').length}줄`, `<div lang="en" class="rl-src rl-raw">${esc(x.trim())}</div>`); }).join('');
 }
 
-/** d: rulesStore.data · pair: rulesPair() · ui: rulesUi() · nameOf: ICAO → 공항 이름 */
-export function renderRules(d, pair, ui, bar, nameOf = () => '', jd = null) {
-  const top = `<div class="rl-top"><div id="rlBar">${bar}</div><span class="note">카드를 누르면 AIP 원문이 열립니다. 회사 기준이 더 엄격하면 회사 기준을 따릅니다. NOTAM 변경은 NOTAM 탭에서 확인하세요.</span></div>`;
+/** d: rulesStore.data · pair: rulesPair() · ui: rulesUi() · nameOf: ICAO → 공항 이름 · jd: jeppStore.data · er: {l: enrouteList(), etd} */
+export function renderRules(d, pair, ui, bar, nameOf = () => '', jd = null, er = { l: [] }) {
+  const isEr = ui.ap === 'fir';
+  const top = `<div class="rl-top"><div id="rlBar">${bar}</div><span class="note">${isEr ? '' : '카드를 누르면 AIP 원문이 열립니다. '}회사 기준이 더 엄격하면 회사 기준을 따릅니다. NOTAM 변경은 NOTAM 탭에서 확인하세요.</span></div>`;
   if (!d && !jd) return top + '<div class="panel"><p style="margin-top:0">받은 카드가 없습니다. 설정에 읽기 전용 키를 넣거나, 카드 파일(aip-cards-bundle.json)을 불러오세요. 한 번 받으면 오프라인에서도 보입니다.</p><button type="button" class="rl-import primary noprint">카드 파일 불러오기</button></div>';
   const p = pair.find(x => x.k === ui.ap) || pair[0]; if (!p) return top + '<div class="warn">출발·도착 공항을 읽지 못했습니다.</div>';
-  let h = `<div class="rl-ap" role="group" aria-label="공항 선택">${pair.map(x => `<button type="button" data-rla="${x.k}" aria-pressed="${x === p}" class="${x === p ? 'on' : ''}"><span>${x.role}${x.a && x.v !== 'ok' ? ' · 판 확인' : ''}</span><b>${esc(x.icao)} ${esc(x.a?.name || nameOf(x.icao))}</b></button>`).join('')}</div>${top}`;
+  let h = `<div class="rl-ap" role="group" aria-label="출발 · 경유 FIR · 도착">${(() => { const bs = pair.map(x => `<button type="button" data-rla="${x.k}" aria-pressed="${!isEr && x === p}" class="${!isEr && x === p ? 'on' : ''}"><span>${x.role}${x.a && x.v !== 'ok' ? ' · 판 확인' : ''}</span><b>${esc(x.icao)} ${esc(x.a?.name || nameOf(x.icao))}</b></button>`); bs.splice(1, 0, `<button type="button" data-rla="fir" aria-pressed="${isEr}" class="${isEr ? 'on' : ''}"><span>경유 FIR</span><b>${er.l.length ? `${er.l.length}곳` : '읽지 못함'}</b></button>`); return bs.join(''); })()}</div>${top}`;
+  if (isEr) return h + renderEnroute(d?.fir, er.l, ui.fir, er.etd);
   const a = p.a;
   const st = jeppState(jd, p.icao), folds = () => countryFolds(ui, a, p.t, st, jd) + jeppFold(ui, st, jd, p.t);
   if (!a) return h + `<div class="rl-warn"><b>자료 없음</b><span>${esc(p.icao)}의 AIP 자료가 아직 없습니다. 공항 차트와 회사 자료로 확인하세요.</span></div>` + folds();
@@ -96,7 +99,7 @@ export function bindRules(el, ui, hooks) {
   pics();
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b || !el.contains(b)) return; const s = b.dataset;
-    if (s.rla) { ui.ap = s.rla; ui.fold.clear(); hooks.rerender(); } else if (s.rlk) { ui.f = s.rlk; hooks.rerender(); }
+    if (s.rla) { ui.ap = s.rla; ui.fold.clear(); hooks.rerender(); } else if (s.rle) { ui.fir = s.rle; hooks.rerender(); } else if (s.rlk) { ui.f = s.rlk; hooks.rerender(); }
     else if (s.rlc || s.rlf) { // 다시 그리지 않고 그 카드만 여닫는다 (스크롤 위치 유지)
       const set = s.rlc ? ui.open : ui.fold, id = s.rlc || s.rlf, o = !set.has(id); if (o) set.add(id); else set.delete(id);
       b.setAttribute('aria-expanded', o); b.nextElementSibling.hidden = !o; b.parentElement.classList.toggle('on', o); b.querySelector('.rl-more').textContent = s.rlc ? `원문 ${o ? '닫기' : '보기'}` : o ? '접기' : '펼치기'; pics();

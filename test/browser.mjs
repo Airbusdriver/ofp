@@ -135,7 +135,8 @@ await step('WX 탭 ATIS: 키 저장, 공항 코드만 요청, 표시, 끊김·�
 await step('AIP 탭: 키 저장·자동 받기, 카드·원문·필터, 카드 없는 공항, 유효일, 잘못된 키', async () => {
   const card = (lv, n, t, b, q) => ({ lv, n, t, b, d: '가상 설명', r: 'AD 2.20 · 1', q }), from = '2020-01-01T00:00Z', to = '2060-01-01T00:00Z', country = { name: '가상국', src: '가상', local: [{ k: '전이고도', v: '1 ft', r: 'ENR 1.7', q: 'DEMO TA' }], diff: [] };
   const cards = x => ({ format: 'aip-cards-v1', icao: 'RKSI', name: '가상', cc: 'KR', kind: 'cards', ed: '2020-01-01', from, to, country, arr: [], dep: [{ name: '택시', cards: [card('M', false, '속도', '1 kt', 'DEMO SPEED TEXT'), card('R', true, '소음', '<b>2</b>', 'DEMO NOISE')] }], ...x });
-  const pack = (a, v) => ({ format: 'aip-cards-bundle-v1', index: { format: 'aip-cards-index-v1', airports: { RKSI: v } }, airports: { RKSI: a, WIII: { icao: 'WIII', kind: 'raw', from, to, text: 'WIII AD 2.20\nDEMO GROUND\nWIII AD 2.21\nDEMO QUIET', country } } });
+  const fc = (t, o) => ({ lv: 'M', t, b: '가상', d: '', r: 'DEMO-1', p: [1], ...o }), firs = b => ({ src: '가상', asof: '2060-01-01', todo: {}, firs: { ZSHA: { name: '가상', st: 'CN', log: { a: 'DEMO', b: [20, 10], n: '', r: '', p: [] } } }, states: { CN: { name: '가상국', cards: [fc('FIR 카드', { b })], em: [fc('가상 비상')] } } });
+  const pack = (a, v, f) => ({ format: 'aip-cards-bundle-v1', ...(f ? { fir: firs(f) } : {}), index: { format: 'aip-cards-index-v1', ...(f ? { fir: f } : {}), airports: { RKSI: v } }, airports: { RKSI: a, WIII: { icao: 'WIII', kind: 'raw', from, to, text: 'WIII AD 2.20\nDEMO GROUND\nWIII AD 2.21\nDEMO QUIET', country } } });
   let cur = pack(cards(), 'v1'), mode = 'ok'; const reqs = [];
   const { c, g, errs } = await open(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,accept' };
   await g.route('https://api.github.com/**', r => {
@@ -151,6 +152,10 @@ await step('AIP 탭: 키 저장·자동 받기, 카드·원문·필터, 카드 �
   assert.ok(!await g.isVisible('text=DEMO SPEED TEXT')); await g.click('.rl-b >> nth=0'); assert.ok(await g.isVisible('text=DEMO SPEED TEXT'));
   await g.click('[data-rlk=noise]'); assert.equal(await g.$$eval('.rl-b', x => x.length), 1); await g.click('[data-rlk=all]');
   await g.click('[data-rla=arr]'); assert.match(await g.innerText('#rules'), /카드 정리 전/); await g.click('[data-rlf=raw21]'); assert.ok(await g.isVisible('text=DEMO QUIET'));
+  await g.click('[data-rla=fir]'); assert.match(await g.innerText('#rules'), /경유 FIR 카드 없음/); // 이전 형식 묶음
+  cur = pack(cards(), 'v1', 'F1'); await g.click('[data-rl=get]'); await g.waitForSelector('[data-rle]'); assert.deepEqual(await g.$$eval('[data-rle]', x => x.map(b => b.dataset.rle)), ['RKRR', 'ZSHA', 'VHHK', 'WIIF']); assert.match(await g.innerText('#rules'), /정리 전/);
+  await g.click('[data-rle=ZSHA]'); assert.match(await g.innerText('#rules'), /TESTB 0130Z[\s\S]*DEMO · 0110 – 0120Z[\s\S]*F1[\s\S]*가상 비상/);
+  cur = pack(cards(), 'v1', 'F2'); await g.click('[data-rl=get]'); await g.waitForFunction(() => /F2/.test(document.querySelector('#rules').innerText)); assert.equal(await g.getAttribute('[data-rle=ZSHA]', 'aria-pressed'), 'true'); // FIR 카드만 바뀌어도 받는다
   cur = pack(cards({ to: '2021-01-01T00:00Z' }), 'v2'); await g.click('[data-rl=get]'); await g.waitForSelector('#tabs button[data-t=rules]:has-text("판 확인")'); await g.click('[data-rla=dep]'); assert.match(await g.innerText('.rl-bad'), /유효하지 않은 AIP/);
   const n = reqs.length; await g.click('[data-rl=get]'); await g.waitForFunction(() => !document.querySelector('[data-rl=get]').disabled); assert.equal(reqs.length, n + 1, '바뀐 것이 없으면 목록만');
   mode = '404'; await g.click('[data-rl=get]'); await g.waitForFunction(() => /읽을 수 없습니다/.test(document.querySelector('#rlBar').textContent)); assert.ok(await g.isVisible('.rl-b >> nth=0'), '저장된 카드 유지');
