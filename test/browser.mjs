@@ -72,6 +72,7 @@ await step('지도: 항공기 위치 (이륙·ATO·GPS 유실·백그라운드·
     window.__fix = (la, lo, h = null) => { for (const [a] of [...__w.values()]) a({ coords: { latitude: la, longitude: lo, heading: h, accuracy: 10 }, timestamp: Date.now() }); };
     window.__err = code => { for (const [, b] of [...__w.values()]) b({ code }); };
   });
+  await g.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await g.click('#paDone'); // ETD 무렵이라 clearance 알림이 떠 있다
   const src = () => g.innerText('#lvSrc'), is = async (t, m) => { await g.waitForFunction(x => document.querySelector('#lvSrc')?.textContent === x, t).catch(() => {}); assert.equal(await src(), t, m); }, watches = () => g.evaluate(() => __w.size);
   await g.click('#tabs button[data-t="map"]'); await g.waitForSelector('.mp-svg'); await is('위치 없음'); assert.ok(!await g.isVisible('.lv-plane'));
   await g.fill('#lvTko', '0100'); await is('OFP 추정', '이륙 입력'); assert.equal(await g.inputValue('#tko'), '0100'); assert.equal(await g.innerText('#lvWarn'), 'OFP 추정, 항법 사용 금지');

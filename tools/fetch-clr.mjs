@@ -3,7 +3,7 @@
 // - 공개 웹 AIP(한국·홍콩·태국·스페인·뉴질랜드)는 원본 페이지이므로 숫자가 바뀌면 바로 반영한다. 이전 값은 판(ed)으로 남는다
 // - 일본은 로그인이 필요해 비공개 aip 저장소의 추출 글을 쓴다(폴더를 준 경우만). PDF에서 뽑은 글이라 숫자가 바뀌면 반영하지 않고 hold로 표시한다(원본 확인 뒤 clr.js를 고친다)
 // - 문구를 못 찾거나 숫자가 서로 다르면 이전 값을 그대로 두고 확인 날짜도 바꾸지 않는다. AIP 원문은 저장하지 않는다
-import { readFileSync, writeFileSync, existsSync, readdirSync, mkdtempSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -104,6 +104,7 @@ async function main() {
       log.push(`${air[a].hold ? '확인 필요' : '같음'} ${a} ${vals}`);
     } catch (e) { log.push(`실패 ${a} ${e.message}`); }
   }
+  mkdirSync(new URL('../data/', import.meta.url), { recursive: true });
   writeFileSync(F, JSON.stringify({ format: 'clr-v1', air: Object.fromEntries(Object.entries(air).sort()) }, null, 1) + '\n');
   writeFileSync(new URL('../data/clr-report.txt', import.meta.url), `${TODAY}\n${log.join('\n')}\n`); console.log(log.join('\n'));
   if (log.every(l => l.startsWith('실패'))) process.exit(1);
