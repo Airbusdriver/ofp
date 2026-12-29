@@ -72,6 +72,7 @@ await step('지도: 항공기 위치 (이륙·ATO·GPS 유실·백그라운드·
     window.__fix = (la, lo, h = null) => { for (const [a] of [...__w.values()]) a({ coords: { latitude: la, longitude: lo, heading: h, accuracy: 10 }, timestamp: Date.now() }); };
     window.__err = code => { for (const [, b] of [...__w.values()]) b({ code }); };
   });
+  await g.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await g.click('#paDone'); // ETD 무렵이라 clearance 알림이 떠 있다
   const src = () => g.innerText('#lvSrc'), is = async (t, m) => { await g.waitForFunction(x => document.querySelector('#lvSrc')?.textContent === x, t).catch(() => {}); assert.equal(await src(), t, m); }, watches = () => g.evaluate(() => __w.size);
   await g.click('#tabs button[data-t="map"]'); await g.waitForSelector('.mp-svg'); await is('위치 없음'); assert.ok(!await g.isVisible('.lv-plane'));
   await g.fill('#lvTko', '0100'); await is('OFP 추정', '이륙 입력'); assert.equal(await g.inputValue('#tko'), '0100'); assert.equal(await g.innerText('#lvWarn'), 'OFP 추정, 항법 사용 금지');
@@ -104,6 +105,21 @@ await step('PA 알림: 도착 40분 전·TOD 팝업, 다시 알림, 완료 유�
   await g.click('#viewSeg [data-view=ofp]'); assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#paFix-eta'); assert.equal(await g.inputValue('#paFix-eta'), '0931', '다시 열어도 유지');
   assert.deepEqual(errs, []); await c.close();
+});
+await step('clearance 요청 알림: ETD·TOBT 기준, 완료, 이륙 뒤 숨김, 자료 갱신, 자료 없는 공항', async () => {
+  const { c, g, errs } = await open(), clock = (h, m) => g.evaluate(([h, m]) => { window.__D0 ??= Date.now.bind(Date); const d = Date.UTC(2030, 0, 15, h, m, 5) - __D0(); Date.now = () => __D0() + d; document.dispatchEvent(new Event('visibilitychange')); }, [h, m]);
+  const shown = () => g.isVisible('#paDlg'), dlg = () => g.innerText('#paDlg');
+  assert.equal(await g.innerText('#pa-c'), '0050Z'); await clock(0, 49); assert.ok(!await shown()); if (process.env.SHOTPA) await g.screenshot({ path: `${process.env.SHOTPA}-c0.png` });
+  await clock(0, 50); assert.match(await dlg(), /RKSI ETD 0100Z · 요청 0050–0105Z[\s\S]*REQUEST\s*ATC CLEARANCE[\s\S]*TOBT 시각을 입력하지 않아 OFP ETD[\s\S]*요청 완료/); if (process.env.SHOTPA) await g.screenshot({ path: `${process.env.SHOTPA}-c1.png` });
+  await g.click('#paSnooze'); await g.fill('#clrRef', '0120'); assert.equal(await g.innerText('#pa-c'), '0110Z'); await clock(1, 9); assert.ok(!await shown()); await clock(1, 10); assert.match(await dlg(), /TOBT 0120Z/); assert.doesNotMatch(await dlg(), /입력하지 않아/);
+  await g.click('#paDone'); assert.equal(await g.innerText('#pa-c'), '완료'); await g.click('.clr-src summary'); assert.match(await g.innerText('#clrSrc'), /AIP AD 2\.22/);
+  await g.fill('#tko', '0130'); await g.waitForFunction(() => !document.querySelector('#clrBar')); assert.ok(!await shown());
+  await g.evaluate(() => { const y = document.querySelector('#paDone'); return y.textContent; }).then(t => assert.equal(t, '방송 완료'));
+  await g.route('**/data/clr.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ format: 'clr-v1', air: { RKSI: { chk: '2029-12-31', ed: [{ from: '2026-12-23', m: 10, e: 5 }, { from: '2029-12-01', m: 20, e: 5 }] } } }) }));
+  await g.evaluate(() => localStorage.removeItem('nf.tko')); await g.reload(); await g.click('#btnLast'); await g.waitForFunction(() => document.querySelector('#pa-c')?.textContent === '완료'); await g.click('#paRe-c'); await g.fill('#clrRef', ''); assert.equal(await g.innerText('#pa-c'), '0040Z', '새 자료 반영');
+  assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0); assert.deepEqual(errs, []); await c.close();
+  const o = await open({ file: 'clr.js', body: read('clr.js').replace(/  RKSI: A\(.*\n/, '') }); assert.equal(await o.g.innerText('#pa-c'), '자료 없음'); assert.ok(!await o.g.isVisible('#clrRef'));
+  await o.g.fill('#clrMin', '25'); await o.g.press('#clrMin', 'Enter'); await o.g.waitForFunction(() => document.querySelector('#pa-c').textContent === '0035Z'); assert.deepEqual(o.errs, []); await o.c.close();
 });
 await step('이륙시간: 자정 전후는 ETD에 가까운 날짜로 읽는다', async () => {
   const { c, g } = await open(); await g.fill('#tko', '2355'); await g.waitForFunction(() => /ETA\s*0655Z/.test(document.querySelector('#result').innerText));
