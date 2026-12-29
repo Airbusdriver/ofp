@@ -2,10 +2,11 @@
 // 항로 지점·좌표는 OFP navlog에서, NOTAM 도형(원·다각형·선·점)은 core.js analyze()가 읽은 좌표에서 가져온다.
 // 모든 값은 업로드한 OFP마다 새로 만든다 (특정 편명·노선에 고정된 값 없음). 좌표가 없는 것은 그리지 않는다.
 import { AIRPORTS, interpGC, distNM, fmtZ } from './core.js';
+import { APT_COORDS } from './aptcoords.js';
 
 export const unwrapTo = (lon, ref) => lon + 360 * Math.round((ref - lon) / 360); // ref 기준 ±180° 안으로 옮김 (날짜변경선 통과 항로용)
 
-export function buildMap(R) {
+export function buildMap(R, opts = {}) { // opts.edto = EDTO 교체공항 ICAO 목록(EDTO 탭에서 읽은 값)
   const { ctx, notams, ofp } = R;
   const warnings = [];
 
@@ -44,6 +45,27 @@ export function buildMap(R) {
   addAp(ofp.dep, 'DEP', first && first.name === ofp.dep ? first.lat : null, first && first.name === ofp.dep ? first.lon : null);
   addAp(ofp.dest, 'DEST', last && last.name === ofp.dest ? last.lat : null, last && last.name === ofp.dest ? last.lon : null);
   if (ofp.altn) addAp(ofp.altn, 'ALTN', null, null);
+
+  // 3b) 그 밖의 공항 — REFILE · ERA · 3% ERA · EDTO 교체. 좌표는 확인해 둔 AIRPORTS → OurAirports 확장표(APT_COORDS) 순으로 찾고,
+  //     어느 쪽에도 없으면 추측하지 않고 그리지 않으며 경고에 이름을 적는다. 출발·도착·교체와 같은 공항은 그 공항에 역할만 덧붙인다
+  const ROLE_KO = { REFILE: 'REFILE', ERA3: ofp.era3Pct ? `${ofp.era3Pct} ERA` : '3% ERA', ERA: 'ERA', EDTO: 'EDTO 교체' };
+  const want = new Map();
+  const addWant = (list, role) => { for (const ic of list || []) { if (!/^[A-Z]{4}$/.test(ic)) continue; if (!want.has(ic)) want.set(ic, []); if (!want.get(ic).includes(role)) want.get(ic).push(role); } };
+  addWant(ofp.refile, 'REFILE'); addWant(ofp.era3, 'ERA3'); addWant(ofp.era, 'ERA'); addWant(opts.edto, 'EDTO');
+  if (!['refile', 'era3', 'era'].some(k => (ofp[k] || []).length)) // 목록 줄이 없는 양식이면 섹션 머리 순서로
+    for (const sc of R.sections || []) if (sc.type === 'REFILE' || sc.type === 'ERA') addWant([sc.icao], sc.type === 'REFILE' ? 'REFILE' : sc.pct ? 'ERA3' : 'ERA');
+  const extra = [], missing = [];
+  for (const [icao, roles] of want) {
+    const main = airports.find(a => a.icao === icao);
+    if (main) { main.also = roles.map(r => ROLE_KO[r]); continue; }
+    const c = AIRPORTS[icao] || APT_COORDS[icao];
+    if (!c) { missing.push(icao); continue; }
+    const cnt = { rel: 0, rev: 0, exc: 0 };
+    for (const n of notams) if (n.sectIcao === icao && (n.sect === 'REFILE' || n.sect === 'ERA')) cnt[n.a.status === 'relevant' ? 'rel' : n.a.status === 'review' ? 'rev' : 'exc']++;
+    const sec = (R.sections || []).find(sc => sc.icao === icao);
+    extra.push({ icao, roles: roles.map(r => ROLE_KO[r]), name: sec && sec.name ? sec.name.split(',')[0] : '', lat: c[0], lon: unwrapTo(c[1], meanLon), cnt });
+  }
+  if (missing.length) warnings.push(`REFILE·ERA·EDTO 공항 중 좌표표에 없는 ${missing.length}곳은 지도에 표시하지 않았습니다: ${missing.join(' ')}`);
 
   // 4) NOTAM 도형 — FIR·항로 NOTAM에서 읽은 좌표만. 상태(관련/검토/제외)는 목록과 같은 판정을 그대로 쓴다
   const shapes = [];
@@ -84,5 +106,5 @@ export function buildMap(R) {
 
   // 5) 처음 화면 범위 — 항로와 공항만 (멀리 떨어진 NOTAM 도형이 화면을 끌고 가지 않게)
   const fit = [...pts, ...airports].map(p => [p.lat, p.lon]);
-  return { pts, line, airports, shapes, noShape, meanLon, fit, warnings, etd: ctx.etd, eta: ctx.eta, z: t => (t == null ? '----' : fmtZ(t, false)) };
+  return { pts, line, airports, extra, shapes, noShape, meanLon, fit, warnings, etd: ctx.etd, eta: ctx.eta, z: t => (t == null ? '----' : fmtZ(t, false)) };
 }

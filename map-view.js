@@ -12,7 +12,7 @@ const unmercY = y => (2 * Math.atan(Math.exp(-y * D2R)) - Math.PI / 2) * R2D; //
 const SVGNS = 'http://www.w3.org/2000/svg';
 const S = (tag, a = {}, kids = []) => { const e = document.createElementNS(SVGNS, tag); for (const k in a) e.setAttribute(k, a[k]); for (const c of kids) e.appendChild(c); return e; };
 const K_MAX = 400;
-const LAYER_KO = { land: '해안선', borders: '국경', lakes: '호수', fir: 'FIR', grat: '격자' };
+const LAYER_KO = { land: '해안선', borders: '국경', lakes: '호수', fir: 'FIR', grat: '격자', alt: 'ERA·REFILE 공항' };
 const STAT_KO = { rel: '관련', rev: '검토', exc: '제외' };
 const SKEY = { relevant: 'rel', review: 'rev', excluded: 'exc' };
 
@@ -73,7 +73,7 @@ export function renderMap(M, ms) {
       <div class="mp-ctl"><button type="button" id="mpIn" aria-label="확대">＋</button><button type="button" id="mpOut" aria-label="축소">－</button><button type="button" id="mpFit" aria-label="항로 전체 보기" title="항로 전체 보기">⌖</button></div>
       <div class="mp-info" id="mpInfo"></div>
     </div>
-    <div class="mp-leg"><span><i class="lg lg-route"></i>항로</span><span><i class="lg lg-rel"></i>관련</span><span><i class="lg lg-rev"></i>검토</span><span><i class="lg lg-exc"></i>제외</span><span><i class="lg lg-nm"></i>이름 기준(좌표 없음)</span><span><i class="lg lg-fir"></i>FIR 경계</span></div>
+    <div class="mp-leg"><span><i class="lg lg-route"></i>항로</span><span><i class="lg lg-rel"></i>관련</span><span><i class="lg lg-rev"></i>검토</span><span><i class="lg lg-exc"></i>제외</span><span><i class="lg lg-nm"></i>이름 기준(좌표 없음)</span><span><i class="lg lg-fir"></i>FIR 경계</span>${M.extra && M.extra.length ? '<span><i class="lg lg-xa"></i>REFILE·ERA·EDTO 공항</span>' : ''}</div>
     <div id="mpDetail" class="panel mp-detail"></div>
     <p class="note">지도에는 NOTAM 본문의 좌표로 도형을 그리고, 좌표가 없으면 본문의 지점·항로 이름이 navlog와 맞는 곳에 고리·점선으로 표시합니다(이름 기준은 정확한 범위가 아니라 해당 지점·항로 구간입니다)${M.noShape ? `. 지도에 그릴 수 없는 관련·검토 NOTAM ${M.noShape}건은 경로·FIR 탭에서 확인하세요` : ''}. 도형 꼭짓점 사이는 직선으로 그리며, 항로 선은 지점 사이를 대권으로 이었습니다. 참고용이며 항법에는 사용하지 마세요.</p>
     <p class="note" id="mpCredit"></p>
@@ -81,7 +81,7 @@ export function renderMap(M, ms) {
 }
 
 /* ---------- 동작 ---------- */
-// ms: 앱이 들고 있는 지도 상태 {k,tx,ty,show,layers,sel}. hooks: {detail(id)→html, openList(key), openAirport(), save(ms) — 칩을 바꿀 때만 호출}
+// ms: 앱이 들고 있는 지도 상태 {k,tx,ty,show,layers,sel}. hooks: {detail(id)→html, openList(key), openAirport(탭 이름), save(ms) — 칩을 바꿀 때만 호출}
 export async function bindMap(root, M, ms, hooks) {
   const box = root.querySelector('#mpBox'), info = root.querySelector('#mpInfo'), det = root.querySelector('#mpDetail');
   const W0 = () => Math.max(280, box.clientWidth), H0 = () => Math.max(300, Math.min(Math.round(innerHeight * 0.62), 720));
@@ -160,6 +160,15 @@ export async function bindMap(root, M, ms, hooks) {
     gPts.appendChild(g); return { a, x, y, g, sq: g.lastChild };
   });
 
+  // REFILE·ERA·EDTO 공항: 마름모. 출발·도착·교체(네모)와 모양으로 구분하고, NOTAM 상태 색은 같게 쓴다
+  const xEls = (M.extra || []).map(a => {
+    const [x, y] = P(a.lat, a.lon);
+    const g = S('g', { 'data-sel': `A:${a.icao}` });
+    g.append(S('circle', { cx: x, cy: y, r: 12, class: 'mp-hit' }), S('rect', { x: x, y: y, width: 1, height: 1, class: `mp-ap x a-${a.cnt.rel ? 'rel' : a.cnt.rev ? 'rev' : 'none'}` }));
+    markers.push({ el: g.firstChild, r: 12 });
+    gPts.appendChild(g); return { a, x, y, g, sq: g.lastChild };
+  });
+
   /* 변환 · 격자 · 라벨 */
   // 항공기: 2초마다 이 요소의 transform만 바꾼다. 방위를 모르면 화살 모양 대신 원만 보인다
   let ac = null, live = null;
@@ -222,6 +231,7 @@ export async function bindMap(root, M, ms, hooks) {
     svg.style.setProperty('--ik', 1 / k); // 선 굵기는 CSS에서 calc(var(--ik)*Npx) — 확대해도 화면 굵기가 같다
     for (const m of markers) m.el.setAttribute('r', m.r / k);
     for (const e of apEls) { const s = 11 / k; e.sq.setAttribute('x', e.x - s / 2); e.sq.setAttribute('y', e.y - s / 2); e.sq.setAttribute('width', s); e.sq.setAttribute('height', s); }
+    for (const e of xEls) { const s = 8 / k; e.sq.setAttribute('x', e.x - s / 2); e.sq.setAttribute('y', e.y - s / 2); e.sq.setAttribute('width', s); e.sq.setAttribute('height', s); e.sq.setAttribute('transform', `rotate(45 ${e.x} ${e.y})`); e.g.style.display = ms.layers.alt !== false ? '' : 'none'; }
     drawPlane(); drawBase(); showCopies();
     // 격자 + 가장자리 좌표
     gGrat.textContent = '';
@@ -256,10 +266,12 @@ export async function bindMap(root, M, ms, hooks) {
       const ok = place(e.x, e.y, e.p.name, 'mp-lb', -6);
       const et = etoOf(i); if (ok && showEto && et != null) place(e.x, e.y, M.z(et), 'mp-lb eto', 8);
     }
+    if (ms.layers.alt !== false) for (const e of xEls) place(e.x, e.y, e.a.icao, 'mp-lb xap', -6);
     // 선택 표시, 상태 필터
     for (const [id, el] of shapeEls) { el.style.display = ms.show[el.dataset.st] ? '' : 'none'; el.classList.toggle('sel', ms.sel === id); }
     for (const e of ptEls) e.g.classList.toggle('sel', ms.sel === e.g.dataset.sel);
     for (const e of apEls) e.g.classList.toggle('sel', ms.sel === e.g.dataset.sel);
+    for (const e of xEls) e.g.classList.toggle('sel', ms.sel === e.g.dataset.sel);
     // 축척 막대·좌표
     const [cx, cy] = ctr(), lat = unmercY(cy), nmPer = 60 / k * Math.cos(lat * D2R);
     const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter(v => v / nmPer <= 130).pop() || 1;
@@ -270,7 +282,7 @@ export async function bindMap(root, M, ms, hooks) {
   /* 칩: 상태 / 레이어 */
   const lyrBox = root.querySelector('#mpLyr');
   const lyrBtns = () => {
-    const have = new Set(mf.map(e => e.layer)), keys = ['grat', ...['land', 'borders', 'lakes', 'fir'].filter(l => have.has(l))];
+    const have = new Set(mf.map(e => e.layer)), keys = ['grat', ...(M.extra && M.extra.length ? ['alt'] : []), ...['land', 'borders', 'lakes', 'fir'].filter(l => have.has(l))];
     lyrBox.innerHTML = keys.map(k => `<button type="button" class="mp-chip${ms.layers[k] !== false ? ' on' : ''}" data-l="${k}">${LAYER_KO[k]}</button>`).join('');
     if (!anyBase) lyrBox.insertAdjacentHTML('beforeend', '<span class="note" style="margin-left:6px">배경 지도 파일 없음</span>');
   };
@@ -326,11 +338,11 @@ export async function bindMap(root, M, ms, hooks) {
       det.innerHTML = `<div class="mp-dh"><b>${esc(p.name)}</b> <span class="note">${p.bdry ? 'FIR 경계' : '경로 지점'}</span></div>
         <div class="note">${esc(ll(p.lat, p.lon))}${p.fl != null ? ` · FL${String(p.fl).padStart(3, '0')}` : ''}${at != null ? ` · ATO ${esc(M.z(at))}` : et != null ? ` · ETO ${esc(M.z(et))}` : ''}${p.eto != null && et !== p.eto ? ` (보정 전 ${esc(M.z(p.eto))})` : ''}${p.fir ? ` · ${esc(p.fir)}` : ''}</div>${live && live.can && live.can(wi) ? `<button type="button" class="mp-open" data-ato="${wi}">이 지점 통과 시각 기록</button>` : ''}`;
     } else if (id.startsWith('A:')) {
-      const a = M.airports.find(x => x.icao === id.slice(2)); if (!a) return;
-      const ko = { DEP: '출발', DEST: '도착', ALTN: '교체' }[a.role];
-      det.innerHTML = `<div class="mp-dh"><b>${esc(a.icao)}</b> <span class="note">${ko} 공항</span></div>
-        <div class="note">공항 NOTAM — 관련 ${a.cnt.rel} · 검토 ${a.cnt.rev} · 제외 ${a.cnt.exc}. 활주로·유도로 폐쇄 등은 출발·도착·교체 탭에서 확인하세요.</div>
-        <button type="button" class="mp-open" data-ap="1">출발·도착·교체 탭 열기</button>`;
+      const a = M.airports.find(x => x.icao === id.slice(2)) || (M.extra || []).find(x => x.icao === id.slice(2)); if (!a) return;
+      const isX = !a.role, ko = isX ? a.roles.join(' · ') : { DEP: '출발', DEST: '도착', ALTN: '교체' }[a.role] + (a.also && a.also.length ? ` · ${a.also.join(' · ')}` : '');
+      det.innerHTML = `<div class="mp-dh"><b>${esc(a.icao)}</b> <span class="note">${esc(ko)} 공항${a.name ? ` · ${esc(a.name)}` : ''}</span></div>
+        <div class="note">${esc(ll(a.lat, a.lon))} · ${isX ? 'REFILE·ERA 섹션 NOTAM' : '공항 NOTAM'} — 관련 ${a.cnt.rel} · 검토 ${a.cnt.rev} · 제외 ${a.cnt.exc}.${isX ? '' : ' 활주로·유도로 폐쇄 등은 출발·도착·교체 탭에서 확인하세요.'}</div>
+        <button type="button" class="mp-open" data-ap="${isX ? 'alt' : 'airport'}">${isX ? 'REFILE·ERA 탭 열기' : '출발·도착·교체 탭 열기'}</button>`;
     } else det.innerHTML = hooks.detail(id) || '';
   }
   svg.addEventListener('click', e => {
@@ -344,7 +356,7 @@ export async function bindMap(root, M, ms, hooks) {
   });
   det.onclick = e => {
     const vb = e.target.closest('.mp-vw button'); if (vb) { hooks.setView(vb.dataset.v); showDetail(); return; }
-    if (e.target.closest('.mp-open')) { const b = e.target.closest('.mp-open'); if (b.dataset.ato) live.pick(+b.dataset.ato); else if (b.dataset.ap) hooks.openAirport(); else hooks.openList(b.dataset.k); }
+    if (e.target.closest('.mp-open')) { const b = e.target.closest('.mp-open'); if (b.dataset.ato) live.pick(+b.dataset.ato); else if (b.dataset.ap) hooks.openAirport(b.dataset.ap); else hooks.openList(b.dataset.k); }
   };
 
   /* 화면 크기가 바뀌면(가로·세로 전환) 중심을 유지한 채 다시 맞춘다 */

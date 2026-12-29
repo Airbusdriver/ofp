@@ -165,6 +165,7 @@ export function parseEdto(T, ofp = {}) {
   // ---- NOTAM 패키지: EDTO / ERA 공항 목록과 공항 정보 ----
   const li = T.findIndex(t => /^EDTO:\s+[A-Z]{4}/.test(t));
   const list = li >= 0 ? T[li].replace(/^EDTO:\s*/, '').trim().split(/\s+/).filter(x => /^[A-Z]{4}$/.test(x)) : [];
+  r.list = list; // 패키지 `EDTO:` 줄의 교체공항 (지도 탭에서 쓴다)
   const ri = T.findIndex(t => /^ERA:\s+[A-Z]{4}/.test(t));
   if (ri >= 0) {
     let k = ri; let txt = T[ri].replace(/^ERA:\s*/, '');
