@@ -104,6 +104,12 @@ await step('도구: 휴식 플래너·편명 검색기가 열린다', async () =
   const { c, g, errs } = await open(); await g.click('#viewSeg [data-view=addons]');
   for (const id of ['rest', 'flight']) { await g.click(`.tl-card[data-id=${id}]`); await g.waitForTimeout(800); assert.ok(g.frames().some(f => f.url().includes(`/addon/${id}/`)), id); if (id === 'rest') await g.click('.tl-nav [data-id=home]'); }
   const f = g.frames().find(x => x.url().includes('/addon/flight/')); await f.fill('#num', '411'); await f.waitForFunction(() => /ICN/.test(document.querySelector('#out').innerText));
+  const who = async (v, re) => { await f.fill('#pfx', v); const t = await f.innerText('#who'); assert.match(t, re, `항공사 ${v}: ${t}`); };
+  for (const v of ['대한항공', '대한', 'KE', 'KAL', 'kal']) { await who(v, /대한항공 · KE · KAL/); assert.match(await f.innerText('#out'), /ICN → AKL/); }
+  for (const [v, re] of [['제주항공', /7C · JJA/], ['AAR', /OZ · AAR/], ['에어 프랑스', /AF · AFR/], ['티웨이', /TW · TWB/], ['ㄱㄴㄷ없음', /찾지 못/], ['XQZ', /찾지 못/], ['에어', /이름을 더 입력/]]) await who(v, re);
+  await f.fill('#pfx', '중국'); assert.ok(await f.locator('#who button').count() > 1); await f.click('#who button'); assert.equal((await f.inputValue('#pfx')).length, 2);
+  await f.fill('#pfx', ''); await f.fill('#num', ''); await f.focus('#pfx'); await g.waitForTimeout(100); /* 누르면 전체 선택하는 동작이 끝난 뒤 */ await g.keyboard.type('KAL411', { delay: 20 }); assert.deepEqual([await f.inputValue('#pfx'), await f.inputValue('#num')], ['KAL', '411']);
+  await f.click('#addbox summary'); await f.fill('#apfx', '아시아나'); await f.fill('#anum', '9999'); await f.fill('#aroute', 'ICN-NRT'); await f.click('#addbtn'); assert.match(await f.innerText('#mine'), /OZ 9999/);
   assert.deepEqual(errs, []); await c.close();
 });
 await step('WX 탭 ATIS: 키 저장, 공항 코드만 요청, 표시, 끊김·잘못된 키', async () => {
