@@ -46,7 +46,7 @@ import { trStore } from './trfile.js';
 import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.46.0';
+const APP_VERSION = '1.47.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -230,9 +230,9 @@ function analyzeAndRender() {
 /* ---------- 렌더링 ---------- */
 const STATUS_KO = { relevant: '관련', review: '검토', excluded: '제외' };
 const TABS = [
-  ['route', '경로·FIR'], ['airport', '출발·도착·교체'], ['secy', 'SECURITY'], ['alt', 'REFILE·ERA'], ['excluded', '제외됨'], ['all', '전체'], ['map', '지도'], ['apmap', '공항 지도'], ['brief', 'BRIEF'], ['bp', 'BP'], ['rte', '항로 대조'], ['notice', 'NOTICE'], ['mel', 'MEL/CDL'], ['wx', 'WX'], ['init', 'INIT'], ['fuel', 'FUEL & LOAD'], ['cont3', '3%CONT'], ['edto', 'EDTO'], ['refile', 'REFILE 연료'], ['sr', 'SR'],
+  ['route', '경로·FIR'], ['airport', '출발·도착·교체'], ['secy', 'SECURITY'], ['alt', 'REFILE·ERA'], ['excluded', '제외됨'], ['all', '전체'], ['apmap', '공항 지도'], ['brief', 'BRIEF'], ['bp', 'BP'], ['rte', '항로 대조'], ['map', '지도'], ['notice', 'NOTICE'], ['mel', 'MEL/CDL'], ['wx', 'WX'], ['init', 'INIT'], ['fuel', 'FUEL & LOAD'], ['cont3', '3%CONT'], ['edto', 'EDTO'], ['refile', 'REFILE 연료'], ['sr', 'SR'],
 ];
-const NOTAM_TABS = ['route', 'airport', 'secy', 'alt', 'excluded', 'all', 'map', 'apmap'];
+const NOTAM_TABS = ['route', 'airport', 'secy', 'alt', 'excluded', 'all', 'apmap'];
 function tabOfRaw(n) {
   if (n.sect === 'FIR' || n.sect === 'ENR') return 'route';
   if (n.sect === 'SECY') return 'secy';
@@ -366,7 +366,7 @@ function render() {
   h += `<div class="toolbar">
     <div class="tabs" id="tabs">${[['OFP', null], ['NOTAM', NOTAM_TABS]].map(([g, keys]) => {
       const bs = tabs.filter(([k]) => keys ? keys.includes(k) : !NOTAM_TABS.includes(k));
-      return `<div class="tabrow"><span class="tabgrp">${g}</span><div class="tabbtns">${bs.map(([k, l]) => `<button data-t="${k}" class="${state.tab === k ? 'on' : ''}${k === 'rte' && rcBad ? ' rc-alert' : ''}"><span class="tl">${l}</span><span class="n">${tabN[k] ?? ''}</span></button>`).join('')}</div></div>`;
+      return `<div class="tabrow"><span class="tabgrp">${g}</span><div class="tabbtns${bs.length > 10 ? ' many' : ''}">${bs.map(([k, l]) => `<button data-t="${k}" class="${state.tab === k ? 'on' : ''}${k === 'rte' && rcBad ? ' rc-alert' : ''}"><span class="tl">${l}</span><span class="n">${tabN[k] ?? ''}</span></button>`).join('')}</div></div>`;
     }).join('')}</div>
     ${isRc ? '' : `<div class="counts" title="현재 탭 기준">${state.tab === 'excluded' ? '' : `<span class="count c-rel">관련 ${counts.relevant}</span><span class="count c-rev">검토 ${counts.review}</span>`}<span class="count c-exc">제외 ${counts.excluded}</span></div>
     <span class="grow"></span>

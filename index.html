@@ -123,7 +123,8 @@ html.night .totop{color:#000}
 .tabbtns button.on{background:var(--acc);color:#fff}
 .tabbtns button.on .n{opacity:.9}
 .tabbtns button.rc-alert:not(.on){color:#b42318}
-@media (max-width:860px){.tabbtns button .tl{font-size:14px}.tabgrp{flex-basis:38px;font-size:10px}}
+.tabbtns.many button{padding:5px 2px}.tabbtns.many button .tl{font-size:14px}
+@media (max-width:860px){.tabbtns button .tl{font-size:14px}.tabbtns.many button .tl{font-size:12.5px;white-space:normal;text-align:center;line-height:1.1}.tabgrp{flex-basis:38px;font-size:10px}}
 @media (max-width:640px){.tabrow{flex-direction:column;gap:2px}.tabgrp{justify-content:flex-start;flex-basis:auto}.tabbtns{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}.tabbtns button{border-top:1px solid var(--line)}}
 .grow{flex:1}
 .counts{display:flex;gap:8px;flex-wrap:wrap}
