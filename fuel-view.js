@@ -24,6 +24,9 @@ export function renderFuel(fu, ofp, ctx, blk = null) {
     <span class="note">단위 ${U} · OFP ${esc(fu.unitBase + fu.unit + 'S')} · ${chg ? 'BLOCK을 직접 바꾼 값' : 'FMS 초기 셋업용 OFP 계획값'}</span></div>`;
   if (short) h += `<div class="warn"><b>BLOCK이 필요 연료보다 적습니다.</b>${rqd != null ? ` RQD TAKEOFF + TAXI${P.tripAdj ? '(TRIP 보정 반영)' : ''} = ${W(rqd)}, 부족 ${W(rqd - P.block)}` : ` EXTRA ${sign(P.extra)}`}</div>`;
 
+  // BLOCK을 바꾸면 따라 바뀐 값 옆에 OFP 대비 증감량을 붙인다
+  const dl = k => { if (!chg || P[k] == null || P0[k] == null) return ''; const d = P[k] - P0[k]; return `<span class="blk-d">${d ? sign(d) : '±0'}</span>`; };
+
   // ---------- FMS 페이지 ----------
   const pct = P.rsvPct == null ? '--.-' : P.rsvPct.toFixed(1);
   h += `<div class="fm-wrap"><div class="fm">
@@ -37,7 +40,7 @@ export function renderFuel(fu, ofp, ctx, blk = null) {
     <div class="fm-two">
       <div class="fm-grid2">
         <label>TAXI</label>${box(W(P.taxi))}<span></span>
-        <label>TRIP</label>${grn(W(P.trip))}${grn(T(P.tripMin))}
+        <label>TRIP</label><span>${grn(W(P.trip))}${dl('trip')}</span>${grn(T(P.tripMin))}
         <label>RTE RSV</label>${box(W(P.rsv))}${box(pct + '<small>%</small>', 'sm')}
         <label>ALTN</label>${box(W(P.altn))}${grn(T(P.altnMin))}
         <label>FINAL</label>${box(W(P.fin))}${box(T(P.finMin), 'sm')}
@@ -46,19 +49,19 @@ export function renderFuel(fu, ofp, ctx, blk = null) {
         <label>PAX NBR</label>${box(P.pax ?? '---', 'n')}
         <label>MODE</label>${box('ECON', 'n')}
         <label>CI</label>${box(P.ci ?? '---', 'n')}
-        <label>TOW</label>${grn(W(P.tow))}
-        <label>LW</label>${grn(W(P.lw))}
+        <label>TOW</label><span>${grn(W(P.tow))}${dl('tow')}</span>
+        <label>LW</label><span>${grn(W(P.lw))}${dl('lw')}</span>
       </div>
     </div>
     <hr>
     <div class="fm-two">
       <table class="fm-t"><tr><th></th><th></th><th>UTC</th><th>EFOB</th></tr>
-        <tr><th>DEST</th><td>${esc(P.dest || '----')}</td><td>${Z(P.destUtc)}</td><td>${W(P.efobDest)}</td></tr>
-        <tr><th>ALTN</th><td>${esc(P.altnIcao || '----')}</td><td>${Z(P.altnUtc)}</td><td>${W(P.efobAltn)}</td></tr></table>
-      <div class="fm-min"><div>MIN FUEL AT DEST</div>${box(W(P.minDest), 'w')}<div>EXTRA</div><div>${grn(W(P.extra), P.extra < 0 ? 'neg' : '')} ${grn(P.extraMin != null ? T(P.extraMin) : '', 'sm')}</div></div>
+        <tr><th>DEST</th><td>${esc(P.dest || '----')}</td><td>${Z(P.destUtc)}</td><td>${W(P.efobDest)}${dl('efobDest')}</td></tr>
+        <tr><th>ALTN</th><td>${esc(P.altnIcao || '----')}</td><td>${Z(P.altnUtc)}</td><td>${W(P.efobAltn)}${dl('efobAltn')}</td></tr></table>
+      <div class="fm-min"><div>MIN FUEL AT DEST</div>${box(W(P.minDest), 'w')}<div>EXTRA</div><div>${grn(W(P.extra), P.extra < 0 ? 'neg' : '')}${dl('extra')} ${grn(P.extraMin != null ? T(P.extraMin) : '', 'sm')}</div></div>
     </div>
   </div>
-  <div class="fm-legend note"><span class="fm-box mini">파란 사각형</span> FMS에 입력하는 값 · <b class="fm-lg">초록</b> FMS가 계산해 보여줄 값(대조용) · ZFWCG는 고정값 30.0%</div>
+  <div class="fm-legend note"><span class="fm-box mini">파란 사각형</span> FMS에 입력하는 값 · <b class="fm-lg">초록</b> FMS가 계산해 보여줄 값(대조용) · ZFWCG는 고정값 30.0%${chg ? ' · <b class="blk-lg">+/−</b> OFP 계획값 대비 증감' : ''}</div>
   </div>`;
 
   // ---------- BLOCK 변경 전후 ----------
