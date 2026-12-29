@@ -611,6 +611,11 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
 .en-hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin-bottom:8px}.en-hd b{font-size:21px}.en-hd span{font-size:15px;color:var(--muted)}.en-h{font-size:17px;margin:18px 0 8px}
 .en-c{padding:12px 16px}.en-pl{display:block;font-size:15px;font-weight:700;margin-top:4px}.en-pl.ok{color:var(--rel)}.en-pl.no{color:var(--rev)}
 .en-lt{width:100%;border-collapse:collapse;font-size:14px}.en-lt th,.en-lt td{text-align:left;vertical-align:top;padding:9px 8px;border-bottom:1px solid var(--line)}.en-lt th:first-child{padding-left:16px}.en-lt thead th{font-size:13px;color:var(--muted);font-weight:600}.en-lt tbody th,.en-ad,.en-wh{font-weight:700;white-space:nowrap}.en-lg{font-size:15px;margin-bottom:10px}.en-none .en-wh{color:var(--muted);font-weight:400}.en-ok .en-wh{color:var(--acc)}.en-off .en-wh{color:var(--rev)}.en-na .en-wh{color:var(--muted);font-weight:400;white-space:normal}
+.rl-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:8px;margin-top:6px}.rl-s2{border:1px solid var(--line);border-radius:8px;background:var(--soft);padding:8px 12px;min-width:0}
+.rl-Jx{color:var(--rev);border-color:var(--rev);background:var(--rev-bg)}.rl-Jj{color:var(--acc);border-color:var(--acc)}.rl-Js{color:var(--rel);border-color:var(--rel)}.rl-Ja{color:var(--muted);border-color:var(--line)}
+.rl-ab{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:6px 0}.rl-ab span{font-size:12px;font-weight:700;color:var(--muted);line-height:21px}.rl-nt{margin:4px 0;font-weight:600}.rl-late{color:var(--rev);font-weight:600}
+.rl-jp{border-bottom:1px solid var(--line)}.rl-jp .rl-src{padding:12px 16px}.rl-im img{display:block;width:100%;max-width:900px;margin:0 auto;background:#fff}html.night .rl-im img{filter:invert(1) sepia(1) saturate(9) hue-rotate(-45deg) brightness(.7)}
+#rules .rl-g.rl-cn{grid-template-columns:minmax(0,1fr)}
 .rl-fb{border-top:1px solid var(--line)}.rl-r{display:flex;flex-wrap:wrap;gap:2px 16px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:14px}.rl-r>b{flex:0 0 150px}.rl-r>div{flex:1 1 220px;min-width:0}
 </style>
 </head>
@@ -690,6 +695,11 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
     <div class="h">GitHub 저장소 aip-cards만 읽을 수 있는 키입니다. 이 기기에만 저장됩니다. 넣으면 앱이나 OFP를 열 때 키만 GitHub로 보내 새 카드가 있는지 확인하고 받습니다. 공항·편명·항로는 보내지 않습니다. 키가 없으면 카드 파일(.json)을 불러와도 됩니다.</div>
     <label for="sRulesKey">읽기 전용 키</label><input id="sRulesKey" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="붙여넣기">
     <span class="note" id="rulesInfo"></span><span><button id="sSaveRules" type="button">키 저장</button> <button id="sImportRules" type="button">카드 파일 불러오기</button> <button id="sClearRules" type="button">지우기</button></span>
+  </div>
+  <h3 style="margin:18px 0 8px">Jeppesen 자료</h3>
+  <div class="frm">
+    <div class="h">AIP 탭에서 AIP와 나란히 보여 줄 국가 규칙 자료 파일(_jepp.json)입니다. 이 기기에만 저장되고 어디로도 보내지 않습니다. 새 파일을 불러오면 내용이 바뀝니다.</div>
+    <span class="note" id="jeppInfo"></span><span><button id="sImportJepp" type="button">Jeppesen 자료 불러오기</button> <button id="sClearJepp" type="button">지우기</button></span>
   </div>
   <h3 style="margin:18px 0 8px">ATIS</h3>
   <div class="frm">

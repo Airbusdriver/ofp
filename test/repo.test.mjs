@@ -19,7 +19,7 @@ test('app.js와 sw.js의 버전이 같다', () => {
 });
 
 test('회사 자료를 공개 저장소에 올리지 않는다', () => {
-  assert.deepEqual(files.filter(f => /\.pdf$|_(mel|cdl|ko)\.json$|Best_Practice|aip-cards.*\.json$|^(ofp-samples|samples|local)\//i.test(f)), []);
+  assert.deepEqual(files.filter(f => /\.pdf$|_(mel|cdl|ko|jepp|jepp_spec)\.json$|Best_Practice|aip-cards.*\.json$|^(ofp-samples|samples|local)\//i.test(f)), []);
 });
 
 test('광고 차단에 걸리는 이름(ad-, ads, banner)을 쓰지 않는다', () => {

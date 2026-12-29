@@ -3,7 +3,8 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { DEMO, parse as load } from './helpers.mjs';
 import { enrouteList, okFir, manualAge } from '../enroute.js';
 import { renderEnroute } from '../enroute-view.js';
-import { checkBundle } from '../rules.js';
+import { checkBundle, rulesPair } from '../rules.js';
+import { renderRules, rulesUi } from '../rules-view.js';
 
 const C = (t, o) => ({ lv: 'M', t, b: '<b>', d: '', r: 'DEMO-1', p: [1], ...o }), hm = t => new Date(t).toISOString().slice(11, 16);
 const FIR = { src: '가상', asof: '2030-01-01', todo: { VH: ['가상국', 'PDF 1 – 2'] },
@@ -34,4 +35,8 @@ test('경유 FIR 화면 · 형식 검사', () => {
   assert.ok(okFir(FIR)); assert.ok(!okFir({ ...FIR, states: { KR: { name: 'x' } } })); assert.ok(!okFir(null));
   const b = { format: 'aip-cards-bundle-v1', index: { airports: { RKSI: 'v' } }, airports: { RKSI: { icao: 'RKSI', kind: 'raw', from: '2030-01-01', to: '2030-02-01', text: '' } } };
   assert.ok(checkBundle(b) && checkBundle({ ...b, fir: FIR })); assert.throws(() => checkBundle({ ...b, fir: { firs: 1 } }));
+});
+test('공항 카드 없이 Jeppesen 자료만 있어도 경유 FIR 화면이 멈추지 않는다', () => {
+  const { ofp, ctx } = load(DEMO), jd = { made: '2030-01-01', states: { ZZ: { name: 'x', prefix: ['ZZ'], pages: [], cmp: [] } } }, ui = { ...rulesUi(), ap: 'fir' };
+  assert.match(renderRules(null, rulesPair(null, ofp, ctx), ui, '', undefined, jd, { l: enrouteList(undefined, ofp, ctx), etd: ctx.etd }), /경유 FIR 카드 없음/);
 });
