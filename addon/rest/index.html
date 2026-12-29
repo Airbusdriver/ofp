@@ -335,14 +335,20 @@ let OFP=null;
 const twoLeg=()=>S.mode==="q4"||S.mode==="q3";
 const ofpVal=()=>({to:OFP.to.slice(0,2)+":"+OFP.to.slice(2),ft:Math.floor(OFP.ft/60)+":"+String(OFP.ft%60).padStart(2,"0")});
 const legIs=n=>{const v=ofpVal();return hm(S["to"+n])===hm(v.to)&&hm(S["ft"+n])===hm(v.ft)};
-function putOfp(n){const v=ofpVal();S["to"+n]=v.to;S["ft"+n]=v.ft;if(OFP.off!=null)S.off=String(OFP.off/60);else if(!twoLeg())S.off="";S.ofpKey=OFP.key;S.man=null;sync();render()}
-function autoOfp(){if(!OFP||twoLeg())return;if(S.ofpKey!==OFP.key)putOfp(1);else if(S.off===""&&OFP.off!=null){S.off=String(OFP.off/60);sync();render()}} /* 시차가 비어 있을 때 BRIEF에 출발지 시차를 넣으면 채운다 */
+/* 넣기 전 값을 S.und[n]에 적어 두고 '취소'하면 되돌린다. 자동으로 들어간 값은 이전 비행 값이 남지 않도록 빈칸으로 되돌린다 */
+function putOfp(n,auto){const v=ofpVal(),u=S.und=Object.assign({},S.und),p=u[n],same=p&&p.v.to===S["to"+n]&&p.v.ft===S["ft"+n];
+  u[n]=auto?{to:"",ft:"",off:"",v}:same?{...p,v}:{to:S["to"+n],ft:S["ft"+n],off:S.off,v};
+  S["to"+n]=v.to;S["ft"+n]=v.ft;if(OFP.off!=null)S.off=String(OFP.off/60);else if(!twoLeg())S.off="";if(n===1)S.ofpKey=OFP.key;S.man=null;sync();render()}
+function undoOfp(n){const u=Object.assign({},S.und),p=u[n]||{to:"",ft:"",off:S.off},m=3-n;delete u[n];
+  S["to"+n]=p.to;S["ft"+n]=p.ft;if(legIs(m)){if(u[m])u[m]={...u[m],off:p.off}}else if(OFP.off!=null&&S.off===String(OFP.off/60))S.off=p.off; /* 시차는 두 구간이 함께 쓰므로 남은 구간이 없을 때만 되돌린다 */
+  S.und=u;if(n===1)S.ofpKey="";S.man=null;sync();render()}
+function autoOfp(){if(!OFP||twoLeg())return;if(S.ofpKey!==OFP.key)putOfp(1,true);else if(S.off===""&&OFP.off!=null){S.off=String(OFP.off/60);sync();render()}} /* 시차가 비어 있을 때 BRIEF에 출발지 시차를 넣으면 채운다 */
 function ofpBar(){
   const b=$("ofpbar");b.hidden=!OFP;if(!OFP)return;const v=ofpVal();
   const t=`<b>${esc(OFP.flight)} ${esc(OFP.route)}</b><span>${OFP.tko?"입력한 이륙시간":"OFP ETD"} ${v.to}Z · 비행 ${v.ft}</span>`;
-  b.innerHTML=t+(twoLeg()?[1,2].map(n=>`<button type="button" data-n="${n}" class="${legIs(n)?"on":""}">${n}구간에 넣기</button>`).join(""):legIs(1)?`<span class="hint" style="margin:0">이 값으로 계산했습니다. 아래에서 바꿀 수 있습니다.${S.off===""?"<br>출발지 시차가 OFP에 없습니다. 현지 시각을 보려면 현지 UTC±에 입력하세요.":""}</span>`:`<button type="button" data-n="1">OFP 값으로 되돌리기</button>`);
+  b.innerHTML=t+(twoLeg()?[1,2].map(n=>legIs(n)?`<button type="button" data-n="${n}" data-undo="1" class="on" aria-pressed="true">✓ ${n}구간 · 취소</button>`:`<button type="button" data-n="${n}" aria-pressed="false">${n}구간에 넣기</button>`).join(""):legIs(1)?`<span class="hint" style="margin:0">이 값으로 계산했습니다. 아래에서 바꿀 수 있습니다.${S.off===""?"<br>출발지 시차가 OFP에 없습니다. 현지 시각을 보려면 현지 UTC±에 입력하세요.":""}</span>`:`<button type="button" data-n="1">OFP 값으로 되돌리기</button>`);
 }
-$("ofpbar").addEventListener("click",e=>{const b=e.target.closest("button");if(b&&OFP)putOfp(+b.dataset.n)});
+$("ofpbar").addEventListener("click",e=>{const b=e.target.closest("button");if(b&&OFP)(b.dataset.undo?undoOfp:putOfp)(+b.dataset.n)});
 let last=null;
 function render(){
   const R=compute();last=R;const off=parseFloat(S.off),hasO=isFinite(off),o=hasO?off:0;
