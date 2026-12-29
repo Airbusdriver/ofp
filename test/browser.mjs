@@ -72,6 +72,7 @@ await step('지도: 항공기 위치 (이륙·ATO·GPS 유실·백그라운드·
     window.__fix = (la, lo, h = null) => { for (const [a] of [...__w.values()]) a({ coords: { latitude: la, longitude: lo, heading: h, accuracy: 10 }, timestamp: Date.now() }); };
     window.__err = code => { for (const [, b] of [...__w.values()]) b({ code }); };
   });
+  await g.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await g.click('#paDone'); // ETD 무렵이라 clearance 알림이 떠 있다
   const src = () => g.innerText('#lvSrc'), is = async (t, m) => { await g.waitForFunction(x => document.querySelector('#lvSrc')?.textContent === x, t).catch(() => {}); assert.equal(await src(), t, m); }, watches = () => g.evaluate(() => __w.size);
   await g.click('#tabs button[data-t="map"]'); await g.waitForSelector('.mp-svg'); await is('위치 없음'); assert.ok(!await g.isVisible('.lv-plane'));
   await g.fill('#lvTko', '0100'); await is('OFP 추정', '이륙 입력'); assert.equal(await g.inputValue('#tko'), '0100'); assert.equal(await g.innerText('#lvWarn'), 'OFP 추정, 항법 사용 금지');
@@ -85,6 +86,40 @@ await step('지도: 항공기 위치 (이륙·ATO·GPS 유실·백그라운드·
   await g.evaluate(() => __err(1)); await is('OFP 추정', '권한 거부'); assert.equal(await watches(), 0); assert.match(await g.innerText('#lvMsg'), /거부/);
   await g.evaluate(() => { __sh += 20 * 3600000; }); await g.waitForFunction(() => /도착 예정 시각/.test(document.querySelector('#lvInfo').innerText));
   assert.deepEqual(errs, []); await c.close();
+});
+await step('PA 알림: 도착 40분 전·TOD 팝업, 다시 알림, 완료 유지, ETA·TOD 수정, 도구 화면·야간', async () => {
+  const { c, g, errs } = await open(), clock = (h, m) => g.evaluate(([h, m]) => { window.__D0 ??= Date.now.bind(Date); const d = Date.UTC(2030, 0, 15, h, m, 5) - __D0(); Date.now = () => __D0() + d; document.dispatchEvent(new Event('visibilitychange')); }, [h, m]);
+  const shown = () => g.isVisible('#paDlg'), dlg = () => g.innerText('#paDlg'), shot = async n => { if (process.env.SHOTPA) await g.screenshot({ path: `${process.env.SHOTPA}-${n}.png` }); };
+  assert.equal(await g.innerText('#pa-a'), '0720Z', '이륙시간이 없으면 계획 ETD 기준'); await clock(7, 21); assert.match(await dlg(), /39분 전 · ETA 0800Z[\s\S]*계획 ETD/); await shot(0); await g.click('#paDone');
+  await clock(8, 25); assert.ok(!await shown(), '계획 ETA가 지나면 뜨지 않는다');
+  await g.fill('#tko', '0200'); await g.waitForFunction(() => /0820Z/.test(document.querySelector('#paBar').innerText)); assert.ok(await shown(), '늦게 열어도 뜬다'); assert.match(await dlg(), /35분 전 · ETA 0900Z[\s\S]*도착 안내방송 할 시간입니다/); assert.doesNotMatch(await dlg(), /계획 ETD/); await shot(1);
+  await g.keyboard.press('Escape'); assert.ok(await shown(), 'Esc로 닫히지 않는다');
+  await g.click('#paSnooze'); assert.ok(!await shown()); await clock(8, 29); assert.ok(!await shown()); await clock(8, 31); assert.ok(await shown(), '5분 뒤');
+  await g.click('#paDone'); assert.ok(!await shown()); assert.match(await g.innerText('#pa-a'), /완료/); assert.match(await g.innerText('#pa-t'), /^약 083\dZ$/); await shot(2);
+  await clock(8, 41); assert.match(await dlg(), /TOD 약 083\dZ · ETA 0900Z[\s\S]*CABIN CREW,\s*PREPARE FOR LANDING/); await g.evaluate(() => document.documentElement.classList.add('night')); await g.setViewportSize({ width: 1180, height: 820 }); await shot(3);
+  await g.click('#paSnooze'); assert.ok(!await shown()); await g.fill('#paFix-tod', '0850'); assert.equal(await g.innerText('#pa-t'), '0850Z');
+  await clock(8, 51); assert.match(await dlg(), /TOD 0850Z/); await g.click('#paDone');
+  await g.click('#tkoClr'); await clock(8, 10); await g.fill('#tko', '0201'); await g.waitForFunction(() => /0821Z/.test(document.querySelector('#pa-a').textContent)); assert.equal(await g.innerText('#pa-a'), '0821Z', '이륙시간이 바뀌면 새로 시작');
+  const tod0 = await g.innerText('#pa-t'); await g.fill('#paFix-eta', '0931'); assert.equal(await g.innerText('#pa-a'), '0851Z'); assert.notEqual(await g.innerText('#pa-t'), tod0); assert.match(await g.innerText('#result'), /ETA\s*0901Z/, '다른 화면의 ETA는 그대로');
+  await g.click('#viewSeg [data-view=addons]'); await clock(9, 15); assert.match(await dlg(), /CABIN CREW/, '겹치면 TOD부터'); await g.click('#paDone'); assert.match(await dlg(), /도착 안내방송/, '도구 화면 위'); await clock(9, 32); assert.ok(!await shown(), '도착 뒤에는 닫는다');
+  await g.click('#viewSeg [data-view=ofp]'); assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#paFix-eta'); assert.equal(await g.inputValue('#paFix-eta'), '0931', '다시 열어도 유지');
+  assert.deepEqual(errs, []); await c.close();
+});
+await step('clearance 요청 알림: ETD·TOBT 기준, 완료, 이륙 뒤 숨김, 자료 갱신, 자료 없는 공항', async () => {
+  const { c, g, errs } = await open(), clock = (h, m) => g.evaluate(([h, m]) => { window.__D0 ??= Date.now.bind(Date); const d = Date.UTC(2030, 0, 15, h, m, 5) - __D0(); Date.now = () => __D0() + d; document.dispatchEvent(new Event('visibilitychange')); }, [h, m]);
+  const shown = () => g.isVisible('#paDlg'), dlg = () => g.innerText('#paDlg');
+  assert.equal(await g.innerText('#pa-c'), '0050Z'); await clock(0, 49); assert.ok(!await shown()); if (process.env.SHOTPA) await g.screenshot({ path: `${process.env.SHOTPA}-c0.png` });
+  await clock(0, 50); assert.match(await dlg(), /RKSI ETD 0100Z · 요청 0050–0105Z[\s\S]*REQUEST\s*ATC CLEARANCE[\s\S]*TOBT 시각을 입력하지 않아 OFP ETD[\s\S]*요청 완료/); if (process.env.SHOTPA) await g.screenshot({ path: `${process.env.SHOTPA}-c1.png` });
+  await g.click('#paSnooze'); await g.fill('#clrRef', '0120'); assert.equal(await g.innerText('#pa-c'), '0110Z'); await clock(1, 9); assert.ok(!await shown()); await clock(1, 10); assert.match(await dlg(), /TOBT 0120Z/); assert.doesNotMatch(await dlg(), /입력하지 않아/);
+  await g.click('#paDone'); assert.equal(await g.innerText('#pa-c'), '완료'); await g.click('.clr-src summary'); assert.match(await g.innerText('#clrSrc'), /AIP AD 2\.22/);
+  await g.fill('#tko', '0130'); await g.waitForFunction(() => !document.querySelector('#clrBar')); assert.ok(!await shown());
+  await g.evaluate(() => { const y = document.querySelector('#paDone'); return y.textContent; }).then(t => assert.equal(t, '방송 완료'));
+  await g.route('**/data/clr.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ format: 'clr-v1', air: { RKSI: { chk: '2029-12-31', ed: [{ from: '2026-12-23', m: 10, e: 5 }, { from: '2029-12-01', m: 20, e: 5 }] } } }) }));
+  await g.evaluate(() => localStorage.removeItem('nf.tko')); await g.reload(); await g.click('#btnLast'); await g.waitForFunction(() => document.querySelector('#pa-c')?.textContent === '완료'); await g.click('#paRe-c'); await g.fill('#clrRef', ''); assert.equal(await g.innerText('#pa-c'), '0040Z', '새 자료 반영');
+  assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0); assert.deepEqual(errs, []); await c.close();
+  const o = await open({ file: 'clr.js', body: read('clr.js').replace(/  RKSI: A\(.*\n/, '') }); assert.equal(await o.g.innerText('#pa-c'), '자료 없음'); assert.ok(!await o.g.isVisible('#clrRef'));
+  await o.g.fill('#clrMin', '25'); await o.g.press('#clrMin', 'Enter'); await o.g.waitForFunction(() => document.querySelector('#pa-c').textContent === '0035Z'); assert.deepEqual(o.errs, []); await o.c.close();
 });
 await step('이륙시간: 자정 전후는 ETD에 가까운 날짜로 읽는다', async () => {
   const { c, g } = await open(); await g.fill('#tko', '2355'); await g.waitForFunction(() => /ETA\s*0655Z/.test(document.querySelector('#result').innerText));

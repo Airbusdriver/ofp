@@ -181,6 +181,17 @@ dialog{max-height:90vh;overflow:auto}
 .note{color:var(--muted);font-size:12.5px}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:520px;width:92vw;padding:18px}
 dialog::backdrop{background:rgba(0,0,0,.4)}
+#paDlg{max-width:720px;border-radius:20px;padding:30px 34px 28px}
+#paDlg::backdrop{background:rgba(0,0,0,.62)}
+html.night #paDlg{border:2px solid var(--muted)}
+.pa-top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:20px;color:var(--muted)}.pa-top b{color:var(--ink)}.pa-top{font-weight:700}.pa-top .pa-k{color:var(--acc)}
+#paDlg h2{margin:22px 0 26px;font-size:clamp(32px,7vw,54px);line-height:1.2;font-weight:800;letter-spacing:-.5px;outline:0;word-break:keep-all;white-space:pre-line}
+.pa-bar{display:inline-flex;align-items:center;gap:4px 14px;flex-wrap:wrap}.pa-bar>span{white-space:nowrap}
+.clr-src summary{cursor:pointer;min-height:32px;display:inline-flex;align-items:center;text-decoration:underline}.clr-src[open]{flex-basis:100%}.clr-src span{display:block;white-space:normal;line-height:1.5}
+#clrMin{width:52px}
+.pa-plan{white-space:pre-line;line-height:1.5;margin:-12px 0 22px;font-size:16px;color:var(--rev)}
+.pa-btn{display:grid;grid-template-columns:1fr 1.7fr;gap:14px}.pa-btn button{min-height:68px;border-radius:14px;font-size:20px;font-weight:600}
+html.night .pa-btn .primary{color:#000}
 .frm{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center}
 .frm label{font-size:14px}.frm .h{grid-column:1/-1;color:var(--muted);font-size:12px;margin-top:-6px}
 .prog{height:4px;background:var(--soft);border-radius:4px;overflow:hidden;margin-top:12px}.prog i{display:block;height:100%;background:var(--acc);width:0}
@@ -709,6 +720,13 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
     <span class="note" id="atisInfo"></span><span><button id="sSaveAtis" type="button">키 저장</button> <button id="sClearAtis" type="button">지우기</button></span>
   </div>
   <p style="text-align:right;margin-bottom:0"><button id="sReset">기본값</button> <button id="sClose" class="primary">적용</button></p>
+</dialog>
+
+<dialog id="paDlg" aria-labelledby="paTitle">
+  <div class="pa-top"><span class="pa-k" id="paKind">PA 알림</span><span id="paInfo"></span></div>
+  <h2 id="paTitle" tabindex="-1" autofocus></h2>
+  <p id="paPlan" class="pa-plan" hidden>이륙시간을 입력하지 않아 계획 ETD로 계산했습니다</p>
+  <div class="pa-btn"><button type="button" id="paSnooze">5분 뒤 다시</button><button type="button" id="paDone" class="primary">방송 완료</button></div>
 </dialog>
 
 <script type="module" src="app.js"></script>
