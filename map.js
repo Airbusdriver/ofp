@@ -35,7 +35,7 @@ export function buildMap(R, opts = {}) { // opts.edto = EDTO 교체공항 ICAO �
   const airports = [];
   const addAp = (icao, role, lat, lon) => {
     if (!icao || airports.some(a => a.icao === icao)) return;
-    if (lat == null && AIRPORTS[icao]) [lat, lon] = AIRPORTS[icao];
+    if (lat == null && (AIRPORTS[icao] || APT_COORDS[icao])) [lat, lon] = AIRPORTS[icao] || APT_COORDS[icao];
     if (lat == null) { warnings.push(`${icao} 공항 좌표를 알 수 없어 지도에 표시하지 않았습니다.`); return; }
     const cnt = { rel: 0, rev: 0, exc: 0 };
     for (const n of notams) if (n.sectIcao === icao && (n.sect === 'DEP' || n.sect === 'DEST' || n.sect === 'ALTN')) cnt[n.a.status === 'relevant' ? 'rel' : n.a.status === 'review' ? 'rev' : 'exc']++;
