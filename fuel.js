@@ -124,7 +124,9 @@ export function fmsPage(fu, ofp = {}, ov = {}, ctx = {}) {
   const lw = tow != null ? tow - trip : null;
   // EFOB DEST = OFP FOD, EFOB ALTN = FOD − ALTN FUEL (계산값 BLOCK − TAXI − TRIP과 대조는 checkFuel)
   const efobCalc = block != null ? block - taxi - trip : null;
-  const efobDest = fu.fod?.f ?? efobCalc;
+  const dBlock = ov.block != null || ov.zfw != null; // 바꾼 값이 있으면 OFP FOD에 바뀐 만큼을 더한다
+  const planCalc = fu.ramp && fu.trip ? fu.ramp.f - taxi - fu.trip.f : null;
+  const efobDest = fu.fod == null ? efobCalc : dBlock && efobCalc != null && planCalc != null ? fu.fod.f + efobCalc - planCalc : fu.fod.f;
   const efobAltn = efobDest != null ? efobDest - altn : null;
   const tripMin = fu.trip?.t;
   const extraMin = fu.disc && fu.tank ? (fu.disc.t ?? 0) + (fu.tank.t ?? 0) : fu.disc?.t ?? null;
@@ -141,8 +143,15 @@ export function fmsPage(fu, ofp = {}, ov = {}, ctx = {}) {
   };
 }
 
+// BLOCK 입력칸 글자 → OFP 단위 정수. "195.5" = "1955"(OFP 표기) = 1955, 정수 "195" = 1950. 비우면 null, 잘못된 값은 NaN
+export function parseBlock(s, fu) {
+  const t = String(s ?? '').trim().replace(',', '.'); if (!t) return null;
+  const v = /^\d{4}$/.test(t) ? +t : /^\d{1,3}(\.\d?)?$/.test(t) ? Math.round(+t * 10) : NaN;
+  return v > (fu.taxi?.f ?? 0) && v <= (fu.unit === 'KG' ? 2000 : 4000) ? v : NaN;
+}
+
 // OFP 안 합계 검증 (OFP 단위 정수, 0.1 단위 반올림 차이는 1까지 허용)
-export function checkFuel(fu, P) {
+export function checkFuel(fu, P, P0 = P) { // sums는 OFP 계획값(P0)끼리, limits는 표시 중인 값(P)으로
   const C = [], f = k => fu[k]?.f, w = fu.w;
   const add = (label, a, b, how) => { if (a == null || b == null) return; const d = a - b; C.push({ label, a, b, ok: Math.abs(d) <= 1, d, how }); };
   add('RESERVE', f('reserve'), (fu.altn?.f ?? 0) + f('final') + (f('cont') ?? fu.cont?.f ?? 0) + (f('refileRes') ?? 0), 'ALTN + FINAL + CONT + REFILE RES');
@@ -150,12 +159,12 @@ export function checkFuel(fu, P) {
   add('PLN TAKEOFF', f('plnTo'), f('rqd') + (f('disc') ?? 0) + (f('tank') ?? 0), 'RQD + DISC + TANKERING');
   add('RAMP(BLOCK)', f('ramp'), f('plnTo') + f('taxi'), 'PLN TAKEOFF + TAXI');
   add('FOD', f('fod'), f('plnTo') - f('trip'), 'PLN TAKEOFF − TRIP');
-  add('EFOB DEST', f('fod'), P.efobCalc, 'OFP FOD ↔ BLOCK − TAXI − TRIP');
+  add('EFOB DEST', f('fod'), P0.efobCalc, 'OFP FOD ↔ BLOCK − TAXI − TRIP');
   add('TOF', w.tof, f('plnTo'), 'PLN TAKEOFF');
   add('TOW', w.tow, w.zfw != null && w.tof != null ? w.zfw + w.tof : null, 'ZFW + TOF');
   add('LDW', w.ldw, w.tow != null && w.tif != null ? w.tow - w.tif : null, 'TOW − TIF');
   add('ZFW', w.zfw, w.sow != null && w.pld != null ? w.sow + w.pld : null, 'SOW + PLD');
-  add('FMS EXTRA', P.overridden ? null : P.extra, (f('disc') ?? 0) + (f('tank') ?? 0), 'DISC + TANKERING');
+  add('FMS EXTRA', P0.overridden ? null : P0.extra, (f('disc') ?? 0) + (f('tank') ?? 0), 'DISC + TANKERING');
   const L = [];
   const lim = (label, val, max) => { if (val == null || max == null) return; L.push({ label, val, max, ok: val <= max, margin: max - val }); };
   lim('ZFW', P.zfw, w.mzfw); lim('TOW', P.tow, w.mtow); lim('TOW (PLAN AGTOW)', P.tow, w.agtow); lim('LW', P.lw, w.mldw);

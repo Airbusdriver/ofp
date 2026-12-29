@@ -4,7 +4,7 @@ import { extractLines, prepare, evaluate, fmtZ, DEFAULTS, CORE_VERSION, cleanLin
 import { compareRoutes } from './route.js';
 import { renderRouteCheck } from './route-view.js';
 import { parseFuel } from './fuel.js';
-import { renderFuel } from './fuel-view.js';
+import { renderFuel, bindFuel } from './fuel-view.js';
 import { parseInit } from './init.js';
 import { findInitClimb, SEOUL_INIT_CLIMB_SRC } from './depclimb.js';
 import { renderInit } from './init-view.js';
@@ -45,7 +45,7 @@ import { trStore } from './trfile.js';
 import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.37.3';
+const APP_VERSION = '1.38.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -158,6 +158,11 @@ async function loadFiles(files) {
 
 /* ---------- 분석 ---------- */
 // 이륙시간(UTC HHMM): 입력이 없으면 OFP 계획 ETD를 그대로 사용
+// FUEL & LOAD에서 직접 바꾼 BLOCK. 같은 OFP에서만 유지하고, 계획 연료·무게가 바뀐 새 OFP(재발행)면 쓰지 않는다
+const blkKey = (ofp, fu) => [tkoKey(ofp), fu.ramp?.f, fu.trip?.f, fu.w.zfw].join('|');
+let blkMem = store.get('nf.block', {});
+const getBlk = (ofp, fu) => fu && fu.ok && blkMem && blkMem.k === blkKey(ofp, fu) && Number.isFinite(blkMem.v) ? blkMem.v : null;
+const setBlk = (ofp, fu, v) => { blkMem = v == null ? {} : { k: blkKey(ofp, fu), v }; store.set('nf.block', blkMem); };
 const tkoKey = ofp => `${ofp.flight || ''}|${ofp.date ?? ''}`;
 function validHHMM(v) { return /^\d{4}$/.test(v) && +v.slice(0, 2) < 24 && +v.slice(2) < 60; }
 function parseEtd(ofp) {
@@ -250,7 +255,7 @@ function render() {
   const rc = state.rc, rcBad = rc && rc.counts ? rc.counts.bad : null;
   tabN.rte = !rc || !rc.coStr || !rc.fplStr ? '?' : rcBad ? `✗${rcBad}` : rc.counts.chk ? `확인${rc.counts.chk}` : '✓';
   const fu = state.fu, fuOk = fu && fu.ok;
-  tabN.fuel = !fuOk ? '?' : fu.warnings.length ? '확인' : '✓';
+  tabN.fuel = !fuOk ? '?' : fu.warnings.length ? '확인' : getBlk(ofp, fu) != null ? '변경' : '✓';
   const it = state.it;
   tabN.init = !it || !it.ok ? '?' : it.warnings.length ? '확인' : '✓';
   const mel = state.mel;
@@ -356,7 +361,7 @@ function render() {
     <div class="seg" id="view">${[['both', '해석+원문'], ['ko', '해석'], ['raw', '원문']].map(([k, l]) => `<button data-v="${k}" class="${state.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="seg" id="grpAll" title="그룹 머리(FIR·공항)를 모두 접거나 펼칩니다"><button type="button" data-a="close"${state.q.trim() ? ' disabled' : ''}>모두 접기</button><button type="button" data-a="open"${state.q.trim() ? ' disabled' : ''}>모두 펼치기</button></div>`}
   </div>`;
-  h += isC3 ? `<div id="cont3">${renderCont3(c3, { ofp, ctx, fu })}</div>` : isNt ? `<div id="notice">${renderNotice(state.nt, { ofp, ctx, fu, fpl: state.rg && state.rg.fpl })}</div>` : isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr, gate: state.gate, gateSt: state.gateSt, gateReg: ofpReg() }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx, state.ch)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx)}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : state.tab === 'alt' ? `${eraPanel(state.R)}<div id="list">${renderList()}</div>` : state.tab === 'secy' ? `<div id="secy">${renderSecy(notams, ofp, state.bfF && state.bfF.alert)}</div><div class="grp">원문 · 해석<span class="ln"></span></div><div id="list">${renderList()}</div>` : `<div id="list">${renderList()}</div>`;
+  h += isC3 ? `<div id="cont3">${renderCont3(c3, { ofp, ctx, fu })}</div>` : isNt ? `<div id="notice">${renderNotice(state.nt, { ofp, ctx, fu, fpl: state.rg && state.rg.fpl })}</div>` : isBp ? `<div id="bp">${renderBp(bpStore.data, bpUi())}</div>` : isBf ? (state.bf ? `<div id="brief">${renderBrief({ B: state.bf, ofp, ctx, fu, mel, wx, sr, gate: state.gate, gateSt: state.gateSt, gateReg: ofpReg() }, state.bfF, briefG(), store.get('nf.briefMode', 'edit'))}</div>` : '<div class="warn">브리핑 대본 데이터를 만들지 못했습니다.</div>') : isAm ? `<div id="airmap">${renderAirMap(apList, state.am)}</div>` : isMap ? (state.mapM ? `<div id="map">${renderMap(state.mapM, state.map)}</div>` : '<div class="warn">지도 데이터를 만들지 못했습니다.</div>') : isSr ? `<div id="sr">${renderSr(sr, ctx, state.ch)}</div>` : isRf ? `<div id="refile">${renderRefile(rf, ctx, notams, state.rfFob)}</div>` : isEd ? `<div id="edto">${renderEdto(ed, ctx, notams)}</div>` : isWx ? `<div id="wx">${renderWx(wx, ofp, ctx)}</div>` : isMel ? `<div id="mel">${renderMel(mel, melStore.data, (state.rg && state.rg.ofpReg) || (mel && mel.reg))}</div>` : isInit ? `<div id="init">${renderInit(it, ofp, findInitClimb(ofp))}</div>` : isFuel ? `<div id="fuel">${renderFuel(fu, ofp, ctx, getBlk(ofp, fu))}</div>` : isRc ? `<div id="rc">${renderRouteCheck(rc)}</div>` : state.tab === 'alt' ? `${eraPanel(state.R)}<div id="list">${renderList()}</div>` : state.tab === 'secy' ? `<div id="secy">${renderSecy(notams, ofp, state.bfF && state.bfF.alert)}</div><div class="grp">원문 · 해석<span class="ln"></span></div><div id="list">${renderList()}</div>` : `<div id="list">${renderList()}</div>`;
   h += `<p class="note noprint" style="margin-top:20px">규칙 기반 자동 분류·해석입니다. 공식 브리핑을 대신하지 않으며, '검토'·'제외' 항목도 최종 확인은 원문으로 하세요. · v${APP_VERSION}/${CORE_VERSION}</p>`;
   el.innerHTML = h;
   syncStickyTop(); updFirBar();
@@ -382,6 +387,7 @@ function render() {
     tko.onkeydown = e => { if (e.key === 'Enter') tko.blur(); };
     const clr = el.querySelector('#tkoClr'); if (clr) clr.onclick = () => apply('');
   }
+  if (isFuel && fuOk) bindFuel(el.querySelector('#fuel'), fu, v => { setBlk(ofp, fu, v); const y = scrollY; render(); scrollTo(0, y); });
   if (isBp) bindBp(el.querySelector('#bp'), bpStore.data, bpUi(), bpHooks);
   if (isBf && state.bf) bindBrief(el.querySelector('#brief'), state.bfF, briefG(), briefHooks(ofp));
   if (isAm && apList.length) bindAirMap(el.querySelector('#airmap'), state.R, state.am, airHooks()).catch(e => console.error('공항 지도 오류', e));
