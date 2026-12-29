@@ -48,7 +48,7 @@ import { trStore } from './trfile.js';
 import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.49.0';
+const APP_VERSION = '1.49.1';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -211,7 +211,7 @@ function analyzeAndRender() {
     { const s = store.get('nf.brief', {}); state.bfF = s.k === tkoKey(state.prep.ofp) && s.v ? s.v : {}; } // 브리핑 입력값: 같은 OFP만 유지
     loadGate(state.prep.ofp);
     state.rfFob = '';
-    state.rl = rulesUi(); // 위반 주의: 새 OFP는 출발 공항부터
+    state.rl = rulesUi(); // AIP: 새 OFP는 출발 공항부터
     autoRules();
     state.am = null; state.map = null; state.mapR = null; state.mapM = null; // 새 OFP: 지도 보기 초기화
   }
@@ -234,7 +234,7 @@ function analyzeAndRender() {
 /* ---------- 렌더링 ---------- */
 const STATUS_KO = { relevant: '관련', review: '검토', excluded: '제외' };
 const TABS = [
-  ['route', '경로·FIR'], ['airport', '출발·도착·교체'], ['secy', 'SECURITY'], ['alt', 'REFILE·ERA'], ['excluded', '제외됨'], ['all', '전체'], ['apmap', '공항 지도'], ['brief', 'BRIEF'], ['rules', '위반 주의'], ['bp', 'BP'], ['rte', '항로 대조'], ['map', '지도'], ['notice', 'NOTICE'], ['mel', 'MEL/CDL'], ['wx', 'WX'], ['init', 'INIT'], ['fuel', 'FUEL & LOAD'], ['cont3', '3%CONT'], ['edto', 'EDTO'], ['refile', 'REFILE 연료'], ['sr', 'SR'],
+  ['route', '경로·FIR'], ['airport', '출발·도착·교체'], ['secy', 'SECURITY'], ['alt', 'REFILE·ERA'], ['excluded', '제외됨'], ['all', '전체'], ['apmap', '공항 지도'], ['brief', 'BRIEF'], ['rules', 'AIP'], ['bp', 'BP'], ['rte', '항로 대조'], ['map', '지도'], ['notice', 'NOTICE'], ['mel', 'MEL/CDL'], ['wx', 'WX'], ['init', 'INIT'], ['fuel', 'FUEL & LOAD'], ['cont3', '3%CONT'], ['edto', 'EDTO'], ['refile', 'REFILE 연료'], ['sr', 'SR'],
 ];
 const NOTAM_TABS = ['route', 'airport', 'secy', 'alt', 'excluded', 'all', 'apmap'];
 function tabOfRaw(n) {
@@ -291,8 +291,8 @@ function render() {
   tabN.sr = !sr || !sr.ok ? '?' : sr.segs.length ? `${sr.segs.length}구간·${sr.max}` : `최대${sr.max}`;
   { const ov = drawPart('SR 차트', () => chartOver(state.ch), null); if (ov && ov.segs.length) tabN.sr += ` 중첩${ov.segs.length}`; }
   tabN.brief = state.bf ? `${Object.values(state.bfF?.ck || {}).filter(Boolean).length}/${CHECKLIST.length}` : '?'; // 누락 체크 개수
-  const rlPair = drawPart('위반 주의', () => rulesPair(rulesStore.data, ofp, ctx), []);
-  tabN.rules = drawPart('위반 주의', () => rulesCount(rulesStore.data, rlPair), '?');
+  const rlPair = drawPart('AIP', () => rulesPair(rulesStore.data, ofp, ctx), []);
+  tabN.rules = drawPart('AIP', () => rulesCount(rulesStore.data, rlPair), '?');
   tabN.bp = drawPart('BP', () => bpCount(bpStore.data, bpUi()), '?');
   const hasSecy = secyNotams(notams).length > 0, secyLv = hasSecy ? drawPart('SECURITY', () => secyDepLevel(notams, ofp), null) : null;
   tabN.secy = !hasSecy ? '' : secyLv ? `ALERT ${secyLv}` : secyNotams(notams).length;
@@ -408,7 +408,7 @@ function render() {
   }
   if (isFuel && fuOk) bindPart('FUEL & LOAD', () => bindFuel(el.querySelector('#fuel'), fu, v => { setBlk(ofp, fu, v); const y = scrollY; render(); scrollTo(0, y); }));
   if (isWx) bindPart('ATIS', () => { paintAtis(); autoAtis(); });
-  if (isRl) bindPart('위반 주의', () => bindRules(el.querySelector('#rules'), state.rl, rulesHooks));
+  if (isRl) bindPart('AIP', () => bindRules(el.querySelector('#rules'), state.rl, rulesHooks));
   if (isBp) bindPart('BP', () => bindBp(el.querySelector('#bp'), bpStore.data, bpUi(), bpHooks));
   if (isBf && state.bf) bindPart('BRIEF', () => bindBrief(el.querySelector('#brief'), state.bfF, briefG(), briefHooks(ofp)));
   if (isAm && apList.length) bindAirMap(el.querySelector('#airmap'), state.R, state.am, airHooks()).catch(e => console.error('공항 지도 오류', e));
@@ -421,7 +421,7 @@ function render() {
   bindCards();
 }
 
-/* ---------- 위반 주의 카드 (rules.js) ---------- */
+/* ---------- AIP 카드 (rules.js) ---------- */
 // 앱을 열 때, OFP를 열 때, 다시 온라인이 됐을 때 새 카드가 있는지 본다(10분에 한 번). 받지 못해도 저장된 카드를 쓴다
 const rl = { key: store.get('nf.rulesKey', ''), at: store.get('nf.rulesAt', null), st: '', err: '', next: 0, stop: false };
 const paintRulesBar = () => { const b = document.querySelector('#rlBar'); if (b) b.innerHTML = rulesBar(rl); };
@@ -447,7 +447,7 @@ $('#sSaveRules').onclick = () => {
 };
 $('#sImportRules').onclick = () => $('#trFile').click();
 $('#sClearRules').onclick = async () => {
-  if (!rl.key && !rulesStore.data || !confirm('이 기기에 저장된 위반 주의 카드와 키를 지울까요?')) return;
+  if (!rl.key && !rulesStore.data || !confirm('이 기기에 저장된 AIP 카드와 키를 지울까요?')) return;
   Object.assign(rl, { key: '', at: null, err: '' }); store.set('nf.rulesKey', ''); store.set('nf.rulesAt', null);
   try { await rulesStore.clear(); } catch (e) { alert(`지우지 못했습니다: ${e.message || e}`); }
   rulesInfo(); redrawRules();
