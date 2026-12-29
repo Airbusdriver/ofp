@@ -539,11 +539,36 @@ html.night .sc-lv{color:var(--ink);background:transparent}
 .fig-i polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}.f-ov{stroke:#ff2d00;stroke-width:26;opacity:.5}.f-sr{stroke:#0033ff;stroke-width:6}
 html.night .fig-i img{filter:brightness(.38)}html.night .st-r i,html.night .ov-c{filter:brightness(.7)}
 @media print{.ov-card,.st-r i,.st-ov i,.ov-c,.ov-b{-webkit-print-color-adjust:exact;print-color-adjust:exact}.fig{break-inside:avoid}}
+/* 도구(addons.js) — OFP 화면과 따로 전환한다 */
+.viewseg{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.viewseg button{border:0;background:transparent;min-height:40px;min-width:64px;padding:0 14px;font-weight:700;border-radius:9px}
+.viewseg button[aria-pressed=true],.ad-nav button[aria-pressed=true]{background:var(--acc);color:#fff}
+html.night .viewseg button[aria-pressed=true],html.night .ad-nav button[aria-pressed=true]{color:#000}
+html.addons-on body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+html.addons-on #main,html.addons-on #toTop{display:none}
+html.addons-on header{flex:none}
+#addons[hidden],#addons [hidden]{display:none!important}
+#addons{flex:1;min-height:0;display:flex;flex-direction:column}
+.ad-top{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.ad-nav{display:flex;flex-wrap:wrap;gap:8px}.ad-nav button{min-height:44px;font-weight:600;padding:0 16px}
+.ad-ofp{margin-left:auto;font-size:14px;color:var(--muted)}.ad-ofp b{color:var(--ink)}
+.ad-stage{flex:1;min-height:0;position:relative}
+.ad-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+.ad-home{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:18px 16px calc(env(safe-area-inset-bottom) + 24px)}
+.ad-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;max-width:1248px;margin:0 auto}
+.ad-card{display:flex;flex-direction:column;gap:12px;min-height:200px;padding:20px;text-align:left;background:var(--panel);border-radius:14px}
+.ad-card>b{font-size:20px;line-height:1.3}.ad-sub{color:var(--muted);font-size:14px;margin-top:-8px}.ad-note{margin-top:auto}
+.ad-eg{color:var(--muted);font-size:16px}.ad-eg b{color:var(--ink);font-size:22px;margin-left:8px}
+.ad-row{display:flex;align-items:center;gap:10px;width:100%}.ad-who{flex:none;width:52px;font-size:13px;font-weight:700}
+.ad-bar{flex:1;display:flex;gap:2px;height:24px}.ad-bar i{border-radius:4px;background:#bcd7ef}.ad-bar i.r{background:#0b7a2c}
+html.night .ad-bar i{background:#2a100c}html.night .ad-bar i.r{background:#a83a2c}
+.flt .tool-go{margin-left:auto;align-self:center;min-height:44px;border-color:var(--acc);color:var(--acc);background:var(--panel);font-weight:600}
 </style>
 </head>
 <body>
 <header>
   <h1>OFP SUMMARY</h1>
+  <div class="viewseg" id="viewSeg" role="group" aria-label="화면 전환"><button type="button" data-view="ofp" aria-pressed="true">OFP</button><button type="button" data-view="addons" aria-pressed="false">도구</button></div>
   <span class="off" id="offline"></span>
   <span class="sp"></span>
   <button id="btnOpen" class="primary">PDF 열기</button>
@@ -569,6 +594,12 @@ html.night .fig-i img{filter:brightness(.38)}html.night .st-r i,html.night .ov-c
   </div>
   <div id="result" hidden></div>
 </main>
+
+<section id="addons" aria-label="도구" hidden>
+  <div class="ad-top"><nav class="ad-nav" aria-label="도구 목록"></nav><span class="ad-ofp"></span></div>
+  <div class="ad-home"></div>
+  <div class="ad-stage" hidden></div>
+</section>
 
 <dialog id="dlg">
   <h3 style="margin-top:0">필터 설정</h3>

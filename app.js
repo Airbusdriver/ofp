@@ -28,7 +28,7 @@ import { chartKind, maybeChart, analyzeCharts } from './charts.js';
 import { grabChart, saveCharts, loadCharts } from './charts-load.js';
 import { chartOver } from './charts-view.js';
 import { parseBrief, CHECKLIST } from './brief.js';
-import { renderBrief, bindBrief } from './brief-view.js';
+import { renderBrief, bindBrief, parseOff } from './brief-view.js';
 import { renderSecy, secyNotams, secyDepLevel } from './secy-view.js';
 import { buildMap } from './map.js';
 import { AIRNAMES, airName } from './airnames.js';
@@ -42,9 +42,10 @@ import { interpret, CAT_KO, esc, sectKo } from './interp.js';
 import { decodeEN } from './decode.js';
 import { literalKO } from './literal.js';
 import { trStore } from './trfile.js';
+import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.36.0';
+const APP_VERSION = '1.37.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -71,6 +72,7 @@ async function checkOffline() {
     swState = ok ? '오프라인 사용 가능' : '오프라인 준비 중 — 온라인에서 한 번 새로고침';
   } catch { swState = '오프라인 저장 실패'; }
   swMsg();
+  if (navigator.onLine) navigator.serviceWorker.controller?.postMessage('nf-addons'); // 빠진 도구 파일 채우기
 }
 checkOffline();
 navigator.serviceWorker?.addEventListener('controllerchange', checkOffline);
@@ -90,8 +92,23 @@ function applyTheme(t) {
 let theme = store.get('nf.theme', store.get('nf.night', false) ? 'night' : 'auto');
 applyTheme(theme);
 $('#selTheme').value = theme;
-$('#selTheme').onchange = e => { theme = e.target.value; store.set('nf.theme', theme); applyTheme(theme); };
+$('#selTheme').onchange = e => { theme = e.target.value; store.set('nf.theme', theme); applyTheme(theme); addons.sync(); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (theme === 'auto') applyTheme('auto'); });
+
+/* ---------- 도구 ---------- */
+// 도구에 넘기는 OFP 값. 이륙시각은 입력한 이륙시간이 우선, 없으면 ETD (사용자 결정). OFP에 없는 값은 null로 둔다(추측하지 않음)
+function addonOfp() {
+  if (!state.R) return null;
+  const { ofp, ctx } = state.R, tko = validHHMM(state.tko || '');
+  if (ctx.etd == null || ofp.etd == null && !tko || !(ofp.flightMin > 0)) return null;
+  const depKR = /^RK/.test(ofp.dep || ''), destKR = /^RK/.test(ofp.dest || ''), f = state.bfF || {};
+  // 현지시각 기준: 도착지. 한국 도착편은 KST와 겹치므로 BRIEF에 넣은 출발지 시차(없으면 null)
+  const typed = v => (v == null || v === '' ? null : parseOff(v));
+  const off = destKR ? (depKR ? 540 : typed(f.depOff)) : typed(f.destOff) ?? state.bf?.destOff ?? null;
+  const to = fmtZ(ctx.etd, false).slice(0, 4);
+  return { key: [tkoKey(ofp), to, ofp.flightMin].join('|'), flight: ofp.flight || '', route: `${ofp.dep || ''}→${ofp.dest || ''}`, to, tko, ft: ofp.flightMin, off };
+}
+const addons = initAddons({ ofp: addonOfp, theme: () => theme, onView: shown => { if (!shown) { syncStickyTop(); updFirBar(); } } });
 
 /* ---------- 파일 열기 ---------- */
 document.addEventListener('click', e => { if (e.target.closest?.('[data-openpdf]')) $('#file').click(); });
@@ -110,6 +127,7 @@ const last = store.get('nf.last', null);
 if (last && last.lines) { const b = $('#btnLast'); b.hidden = false; b.textContent = `마지막 OFP 다시 열기 (${last.name})`; b.onclick = () => { state.lines = last.lines; state.chImgs = null; state.ch = { loading: true }; state.prep = null; state.tko = null; state.name = last.name; const L = state.lines; analyzeAndRender(); loadCharts(last.at).then(c => { if (state.lines === L) { state.ch = c || { none: 'old' }; render(); } }); }; }
 
 async function loadFiles(files) {
+  addons.hide(); // 도구 화면에서 PDF를 열면 OFP 화면으로 돌아와 읽기 진행을 보여준다
   const st = $('#status'), pg = $('#prog'), bar = pg.querySelector('i');
   $('#result').hidden = true; drop.hidden = false; pg.hidden = false; bar.style.width = '0';
   const t0 = performance.now();
@@ -189,6 +207,7 @@ function analyzeAndRender() {
   state.ms = Math.round(performance.now() - t0);
   drop.hidden = true; $('#result').hidden = false;
   render();
+  addons.sync(); // 새 OFP·이륙시간 입력을 도구에 알린다
 }
 
 /* ---------- 렌더링 ---------- */
@@ -290,6 +309,7 @@ function render() {
       <span class="big">${esc(ofp.flight || '—')} ${esc(ofp.dep || '')} → ${esc(ofp.dest || '')}</span>
       ${(ofp.flightType || []).map(t => `<span class="ftype">${esc(t)}</span>`).join('')}
       ${((state.mel && state.mel.reg) || (state.rg && state.rg.ofpReg)) ? `<span class="reg" title="항공기 등록부호 (OFP)">${esc((state.mel && state.mel.reg) || state.rg.ofpReg)}</span>` : ''}
+      <button type="button" id="goRest" class="tool-go noprint">교대 휴식 계획</button>
     </div>
     ${state.rg ? renderRegCheck(state.rg) : ''}
     ${state.ac ? renderAcft(state.ac) : ''}
@@ -345,6 +365,7 @@ function render() {
   if (ga) ga.onclick = e => { const b = e.target.closest('button[data-a]'); if (b && !b.disabled) grpAll(b.dataset.a, b); };
   if (lst) { lst.onclick = grpToggle; lst.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('grp')) { e.preventDefault(); grpToggle(e); } }; }
 
+  el.querySelector('#goRest').onclick = () => addons.show('rest');
   el.querySelector('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.tab = b.dataset.t; render(); };
   const ep = el.querySelector('#erapanel'); if (ep) ep.onclick = e => { const c = e.target.closest('.erachip'); if (c && !c.disabled) goGroup(c.dataset.tab, c.dataset.g); };
   for (const box of el.querySelectorAll('#firfull, #firbar')) box.onclick = e => { const c = e.target.closest('.firchip'); if (c) goFir(c.dataset.fir); };
@@ -783,4 +804,4 @@ $('#sClose').onclick = () => {
   delete settings.etdHHMM; store.set('nf.settings', settings);
   dlg.close(); if (state.lines) analyzeAndRender();
 };
-$('#btnPrint').onclick = () => print();
+$('#btnPrint').onclick = () => { if (!addons.print()) print(); };
