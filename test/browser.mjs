@@ -183,6 +183,16 @@ await step('AIP 탭 Jeppesen: 불러오기, 나란히 보기, 다름·JEPP만·�
   await g.evaluate(() => document.querySelector('#sClearJepp').click()); await g.waitForFunction(() => !document.querySelector('[data-rlf=jepp]')); assert.ok(await g.isVisible('[data-rlf=loc]'), 'AIP 카드는 남는다');
   assert.deepEqual(errs, []); await c.close();
 });
+await step('AIP 탭 Jeppesen 한글 번역: 번역이 먼저, 영어·그림은 접힘, 원문이 바뀌면 표시', async () => {
+  const { c, g, errs } = await open(), T = 'DEMO shall ONE <i>1</i> DEMO should TWO', src = q => [['ATC DEMO-1', q]];
+  const mk = t => ({ format: 'jepp-rules-v1', src: '가상 매뉴얼', made: '2060-01-01', img: {}, states: { KR: { name: '가상국', prefix: ['RK'], cmp: [], pages: [{ p: 7, l: 'ATC DEMO-1', d: '1 JAN 26', e: '', t }], ko: { at: '2060-01-01', pages: { 'ATC DEMO-1': T }, secs: [{ h: '가상 주제', i: [{ t: '하나 <i>1</i>', lv: 'M', w: 'shall', src: src('DEMO shall ONE <i>1</i>'), s: ['아래 항목'] }, { t: '둘', v: 'FL999', lv: 'R', w: 'should', src: src('DEMO should TWO') }] }] } } } });
+  const put = async d => { await g.setInputFiles('#trFile', { name: 'k.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(d)) }); await g.waitForTimeout(500); };
+  await put(mk(T)); await tab(g, 'rules'); await g.click('[data-rla=dep]'); assert.match(await g.innerText('[data-rlf=jepp]'), /한글 번역 · 가상국[\s\S]*1개 주제 · 원문 1쪽/); await g.click('[data-rlf=jepp]');
+  assert.match((await g.innerText('.ko')).replace(/\s+/g, ' '), /가상 주제 ATC DEMO-1 의무 · shall 하나 <i>1<\/i> 아래 항목 권고 · should 둘 FL999/); assert.ok(!await g.isVisible('.rl-jp .rl-raw'), '영어 원문은 접혀 있다'); assert.ok(!(await g.innerText('#rules')).includes('다시 번역'));
+  await put(mk(T.replace('TWO', 'THREE'))); assert.match(await g.innerText('[data-rlf=jepp]'), /다시 번역 필요/); assert.deepEqual(await g.$$eval('.ko > section > ul > li', x => x.map(y => y.innerText.includes('다시 번역 필요'))), [false, true]); assert.match(await g.innerText('[data-rlf=jp7]'), /다시 번역 필요/);
+  await g.evaluate(() => document.documentElement.classList.add('night')); assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  assert.deepEqual(errs, []); await c.close();
+});
 if (kind === 'chromium') await step('오프라인에서 다시 열린다', async () => { // webkit 자동화는 오프라인 서비스워커 시험을 지원하지 않는다
   const { c, g } = await open(); await g.evaluate(async () => { await navigator.serviceWorker.register('./sw.js'); await navigator.serviceWorker.ready; });
   await g.waitForTimeout(1500); await c.setOffline(true); await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#tabs button'); for (const t of await tabIds(g)) await tab(g, t); await c.close();
