@@ -4,6 +4,7 @@
 // - 확대 단계: 같은 레이어에 파일이 여러 개면 minK(화면 1° 당 픽셀 수) 이상일 때 더 정밀한 파일로 바꾼다
 // - 외부 서버 요청 없음. 모든 파일은 서비스워커 캐시에서 읽는다
 import { esc } from './interp.js';
+import { unwrapTo } from './map.js';
 import { liveBar, bindLive, PLANE } from './live-view.js';
 
 const R2D = 180 / Math.PI, D2R = Math.PI / 180;
@@ -45,6 +46,7 @@ async function loadFile(ent, done) {
   try {
     const m = (await import(ent.file)).default;
     if (m.items) FILES.set(ent.file, { kind: m.kind, items: m.items.map(it => ({ n: it.n, c: it.c, d: toD(it.paths, m.kind === 'fir') })), credit: ent.credit });
+    else if (m.labels) FILES.set(ent.file, { kind: m.kind, items: [{ n: '', d: toD(m.paths, false) }], labels: m.labels, credit: ent.credit });
     else FILES.set(ent.file, { kind: m.kind, d: toD(m.paths, m.kind === 'poly'), credit: ent.credit });
   } catch (e) { console.warn('지도 파일을 읽지 못했습니다:', ent.file, e); FILES.set(ent.file, { kind: 'none', d: '' }); }
   LOADING.delete(ent.file);
@@ -73,7 +75,7 @@ export function renderMap(M, ms) {
       <div class="mp-ctl"><button type="button" id="mpIn" aria-label="확대">＋</button><button type="button" id="mpOut" aria-label="축소">－</button><button type="button" id="mpFit" aria-label="항로 전체 보기" title="항로 전체 보기">⌖</button></div>
       <div class="mp-info" id="mpInfo"></div>
     </div>
-    <div class="mp-leg"><span><i class="lg lg-route"></i>항로</span><span><i class="lg lg-rel"></i>관련</span><span><i class="lg lg-rev"></i>검토</span><span><i class="lg lg-exc"></i>제외</span><span><i class="lg lg-nm"></i>이름 기준(좌표 없음)</span><span><i class="lg lg-fir"></i>FIR 경계</span>${M.extra && M.extra.length ? '<span><i class="lg lg-xa"></i>REFILE·ERA·EDTO 공항</span>' : ''}</div>
+    <div class="mp-leg"><span><i class="lg lg-route"></i>항로</span><span><i class="lg lg-rel"></i>관련</span><span><i class="lg lg-rev"></i>검토</span><span><i class="lg lg-exc"></i>제외</span><span><i class="lg lg-nm"></i>이름 기준(좌표 없음)</span><span id="mpFirLeg" hidden><i class="lg lg-fir"></i>FIR 경계 — 참고용, 실제 경계와 다를 수 있음</span>${M.extra && M.extra.length ? '<span><i class="lg lg-xa"></i>REFILE·ERA·EDTO 공항</span>' : ''}</div>
     <div id="mpDetail" class="panel mp-detail"></div>
     <p class="note">지도에는 NOTAM 본문의 좌표로 도형을 그리고, 좌표가 없으면 본문의 지점·항로 이름이 navlog와 맞는 곳에 고리·점선으로 표시합니다(이름 기준은 정확한 범위가 아니라 해당 지점·항로 구간입니다)${M.noShape ? `. 지도에 그릴 수 없는 관련·검토 NOTAM ${M.noShape}건은 경로·FIR 탭에서 확인하세요` : ''}. 도형 꼭짓점 사이는 직선으로 그리며, 항로 선은 지점 사이를 대권으로 이었습니다. 참고용이며 항법에는 사용하지 마세요.</p>
     <p class="note" id="mpCredit"></p>
@@ -269,6 +271,10 @@ export async function bindMap(root, M, ms, hooks) {
       const ok = place(e.x, e.y, e.p.name, 'mp-lb', -6);
       const et = etoOf(i); if (ok && showEto && et != null) place(e.x, e.y, M.z(et), 'mp-lb eto', 8);
     }
+    // FIR 이름: 겹치면 같은 FIR 안의 다른 자리(l.c 후보)로, 없으면 숨긴다
+    const ff = baseKey.fir && FILES.get(baseKey.fir), midX = (W / 2 - ms.tx) / k;
+    if (ff && ff.labels && k >= 4) for (const l of ff.labels) l.c.some(([lo, la]) => place(unwrapTo(lo, midX) - 22 / k, -mercY(la), l.n, 'mp-lb fir', 4));
+    const fl = root.querySelector('#mpFirLeg'); if (fl) fl.hidden = !ff;
     // 선택 표시, 상태 필터
     for (const [id, el] of shapeEls) { el.style.display = ms.show[el.dataset.st] ? '' : 'none'; el.classList.toggle('sel', ms.sel === id); }
     for (const e of ptEls) e.g.classList.toggle('sel', ms.sel === e.g.dataset.sel);

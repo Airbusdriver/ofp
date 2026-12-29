@@ -35,3 +35,11 @@ test('지도 탭은 OFP 줄의 항로 대조 바로 오른쪽에 있다 (NOTAM �
   const notamTabs = app.match(/const NOTAM_TABS = \[([^\]]*)\]/)[1];
   assert.ok(!/'map'/.test(notamTabs) && /'apmap'/.test(notamTabs), '공항 지도는 NOTAM 줄에 둔다');
 });
+
+test('FIR 경계 자료: 실제 FIR 코드, 하위 섹터 없음, 출처·라이선스 표시', async () => {
+  const src = read('mapdata/fir-vatspy.js'), m = (await import('../mapdata/fir-vatspy.js')).default, n = m.labels.map(l => l.n);
+  assert.match(src, /CC BY-SA 4\.0/); assert.ok(m.paths.length > 100 && n.every(x => /^[A-Z]{4}$/.test(x)));
+  for (const c of ['RKRR', 'RJJJ', 'ZSHA', 'ZBPE', 'ZLHW', 'ZWUQ', 'RPHI', 'KZAK', 'YBBB']) assert.ok(n.includes(c), c);
+  for (const c of ['ZSSS', 'ZBAA', 'RJDG', 'EDXX']) assert.ok(!n.includes(c), c);
+  const man = (await import('../mapdata/manifest.js')).default.find(e => e.layer === 'fir'); assert.match(man.credit, /VATSIM.*CC BY-SA 4\.0/);
+});

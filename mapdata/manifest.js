@@ -4,6 +4,12 @@
 // 목록이 비어 있으면 지도 탭은 격자 위에 항로와 NOTAM만 그린다
 export default [
   {
+    "layer": "fir",
+    "file": "./mapdata/fir-vatspy.js",
+    "minK": 0,
+    "credit": "FIR 경계 VATSIM vatspy-data-project (CC BY-SA 4.0, FIR 단위로 가공, creativecommons.org/licenses/by-sa/4.0)"
+  },
+  {
     "layer": "borders",
     "file": "./mapdata/borders-50.js",
     "minK": 5,
