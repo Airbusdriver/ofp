@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>교대 휴식 플래너</title>
+<meta name="claude:search" content="A cockpit crew in-flight rest planner for long-haul flights. Choose a crew complement and break pattern, enter takeoff and flight time, and see a Gantt-style duty and rest timeline with WOCL bands; drag the boundaries between blocks to adjust breaks in 5-minute steps, then revert to the pattern. A table lists break times in UTC, KST and local time, like a crew rest schedule calculator.">
+<script src="../addon.js"></script>
+<meta name="apple-mobile-web-app-title" content="휴식 플래너">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2c3a3f">
+<style>
+/* VOICE work tool for flight crew: exact, calm, briefing-ready
+   IDEA the rest schedule strip from the crew reference manual, made live
+   PICTURE large duty/rest Gantt with WOCL bands, landing-duty line, times on blocks
+   COLOUR white / deep night; duty sky blue, rest cockpit green, WOCL pink, navy accent
+   TYPE system Korean sans throughout, tabular numerals for times
+   LAYOUT laptop: inputs 300px left, chart right; phone: title, chart, inputs, table */
+:root{color-scheme:light;--bg:#ffffff;--ink:#0f1a2e;--mut:#5b6678;--line:#dfe4ec;--pan:#f4f6fa;--duty:#bcd7ef;--dutyk:#14304f;--rest:#0b7a2c;--w1:#f59ac4;--w2:#fcdcea;--acc:#1d3fbf;--warn:#b3261e}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0c1322;--ink:#e8edf6;--mut:#9aa6ba;--line:#24304a;--pan:#121b2e;--duty:#2a4767;--dutyk:#dbe8f7;--rest:#1f9447;--w1:#7a2c54;--w2:#3b2436;--acc:#7f9cff;--warn:#ff8a80}
+:root[data-theme=night]{color-scheme:dark;--bg:#000;--ink:#d24a3a;--mut:#a84436;--line:#2a1210;--pan:#0b0b0b;--duty:#2a100c;--dutyk:#e05a48;--rest:#a83a2c;--w1:#6b2a20;--w2:#35140f;--acc:#e05a48;--warn:#ff7a66}
+:root[data-theme=night] :is(.r,button.on,.tag){color:#000}
+:root[data-theme=night] input::placeholder{color:#8a3a30;opacity:1}
+.embedded .band{padding:14px 16px}.embedded h1{font-size:20px;letter-spacing:0;margin:0}.embedded .top{border-bottom:0;padding-bottom:0;margin-bottom:14px}.embedded .top .sub{font-size:13px}
+.ofpbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:14px;line-height:1.4}
+.ofpbar[hidden]{display:none}.ofpbar b{display:block}.ofpbar button{min-height:44px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+h2{font-size:22px;letter-spacing:-.01em;margin:0 0 12px}
+.sub{color:var(--mut);margin:0;font-size:15px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 24px;border-bottom:3px solid var(--ink);padding-bottom:14px;margin-bottom:20px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:-6px 0 20px}
+.tabs button{min-height:44px;font-size:15px}
+.grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;grid-template-areas:"ctl fig"}
+.ctl{grid-area:ctl;background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:16px;align-self:start}
+.figbox{grid-area:fig}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"fig" "ctl"}}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+label:first-child{margin-top:0}
+input,select{font:inherit;font-size:16px;width:100%;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.two label{margin-top:12px}
+button{font:inherit;font-size:14px;font-weight:600;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.pats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.pats button{min-height:44px;font-size:13px;padding:4px 6px;white-space:normal;line-height:1.25}
+.pats button:first-child{grid-column:1/-1}
+.p5 button:first-child{grid-column:auto}
+details{margin-top:14px;font-size:14px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.leg{margin-bottom:22px}
+.leghd{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:8px}
+.leghd b{font-size:18px}
+.leghd span{color:var(--mut);font-size:14px;white-space:nowrap}
+.chart{position:relative;--lw:92px}
+.axis,.row,.wrow{display:grid;grid-template-columns:var(--lw) minmax(0,1fr);align-items:center}
+.axis{height:26px;font-size:13px;color:var(--mut)}
+.ticks{position:relative;height:100%;border-bottom:1px solid var(--line)}
+.ticks i{position:absolute;bottom:0;height:6px;border-left:1px solid var(--line)}
+.ticks em{position:absolute;bottom:6px;transform:translateX(-50%);font-style:normal;white-space:nowrap}
+.row{margin-top:10px}
+.who{font-weight:700;font-size:14px;line-height:1.2;padding-right:6px}
+.who small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.track{display:flex;height:52px;border-radius:4px;overflow:hidden;position:relative;z-index:1}
+.seg{display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;border-right:2px solid var(--bg);font-variant-numeric:tabular-nums;line-height:1.15}
+.seg:last-child{border-right:0}
+.seg{container-type:inline-size}
+@container (max-width:52px){.seg small,.seg .tag{display:none}}
+@container (max-width:38px){.seg b{display:none}}
+.seg b{font-size:15px}
+.seg small{font-size:13px;opacity:.85}
+.d{background:var(--duty);color:var(--dutyk)}
+.r{background:var(--rest);color:#fff}
+.tag{display:inline-block;font-size:12px;font-weight:700;background:var(--acc);color:#fff;border-radius:3px;padding:0 4px;margin-left:4px;vertical-align:1px}
+.wrow{margin-top:10px;height:18px;font-size:13px;color:var(--mut)}
+.wtrack{position:relative;height:100%}
+.ov{position:absolute;top:26px;bottom:0;left:var(--lw);right:0;pointer-events:none}
+.ov i{position:absolute;top:0;bottom:0}
+.w1{background:var(--w1)}
+.w2{background:var(--w2)}
+.ov i{opacity:.55}
+.hd{position:absolute;top:26px;bottom:0;width:26px;transform:translateX(-50%);z-index:3;cursor:ew-resize;touch-action:none;outline:none}
+.hd::after{content:"";position:absolute;left:50%;top:0;bottom:18px;border-left:3px solid var(--acc);transform:translateX(-50%);opacity:0;transition:opacity .15s}
+.hd::before{content:"";position:absolute;left:50%;bottom:2px;width:8px;height:14px;border-radius:4px;background:var(--acc);transform:translateX(-50%);opacity:.6}
+.hd:hover::after,.hd.act::after,.hd:focus-visible::after{opacity:1}
+.hd:focus-visible::before,.hd.act::before{opacity:1}
+.bub{position:absolute;top:-30px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:2px 8px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums;z-index:4}
+.empty{border:2px dashed var(--line);border-radius:10px;padding:20px;text-align:center;margin-bottom:12px}
+.empty p{margin:6px 0 12px;color:var(--warn)}
+.manbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:40px;margin-bottom:8px}
+.mtag{font-size:14px;font-weight:700;color:var(--acc)}
+.ldl{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--acc);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:18px;height:12px;border-radius:2px;display:inline-block}
+.warn{color:var(--warn);font-size:14px;margin:8px 0 0}
+.calc{background:var(--pan);border-left:4px solid var(--acc);padding:10px 14px;margin:14px 0 0;font-size:15px}
+.calc p{margin:2px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.t{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:15px}
+.card.cur{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.card b{display:block;margin-bottom:4px}
+.foot{font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding-top:12px;margin-top:24px}
+@media(max-width:600px){.tabs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tabs button{font-size:13px;padding:4px 6px;line-height:1.25}.chart{--lw:62px}.who small{display:none}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mut)}}
+@media(prefers-reduced-motion:no-preference){.seg{transition:flex-grow .25s ease}}
+</style>
+</head>
+<body>
+<main class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>교대 휴식 플래너</h1>
+      <p class="sub">FCRM 1.24.5–1.24.6 권장 휴식 패턴 기준 · 최종 결정은 해당 편 PIC</p>
+    </div>
+  </div>
+  <div class="tabs" id="tabs" role="tablist" aria-label="편조 구성"></div>
+  <div class="grid">
+    <section class="ctl" aria-label="입력">
+      <div class="ofpbar" id="ofpbar" hidden></div>
+      <select id="mode" hidden>
+        <option value="m4">4명 2 SET · Multiple Break</option>
+        <option value="q4">4명 2 SET · Quick Turn (S-L-S)</option>
+        <option value="m3">3명 · Multiple Break</option>
+        <option value="s3">3명 · Single Break</option>
+        <option value="q3">3명 · Quick Turn (왕복)</option>
+        <option value="m5">5명 · Multiple Break</option>
+      </select>
+      <div id="f3Wrap">
+        <label>먼저 휴식</label>
+        <div class="pats p5" id="f3"></div>
+      </div>
+      <div id="p5Wrap">
+        <label>P1/F1 휴식 방식</label>
+        <div class="pats p5" id="p5"></div>
+        <label>순항 기장 순서</label>
+        <div class="pats p5" id="c5"></div>
+      </div>
+      <div id="patWrap">
+        <label>휴식 패턴</label>
+        <div class="pats" id="pats"></div>
+      </div>
+      <div class="two">
+        <div><label for="to1" id="to1l">T/O (UTC)</label><input id="to1" inputmode="numeric" maxlength="5" placeholder="01:20"></div>
+        <div><label for="ft1" id="ft1l">Flight Time</label><input id="ft1" inputmode="numeric" maxlength="5" placeholder="12:55"></div>
+      </div>
+      <div class="two" id="leg2">
+        <div><label for="to2">2구간 T/O (UTC)</label><input id="to2" inputmode="numeric" maxlength="5" placeholder="01:20"></div>
+        <div><label for="ft2">2구간 FT</label><input id="ft2" inputmode="numeric" maxlength="5" placeholder="6:32"></div>
+      </div>
+      <div class="two">
+        <div><label for="land">착륙 전 근무</label><input id="land" inputmode="numeric" maxlength="5" placeholder="1:30"></div>
+        <div><label for="off">현지 UTC±</label><input id="off" inputmode="decimal" maxlength="5" placeholder="-4"></div>
+      </div>
+      <p class="hint">숫자만 입력해도 됩니다 (1255 → 12:55, 630 → 6:30). 현지 시간대는 표에 KST와 함께 표시됩니다.</p>
+      <details>
+        <summary>패턴 기준값</summary>
+        <div class="two">
+          <div><label for="mx">최대 휴식(Long)</label><input id="mx" inputmode="numeric" maxlength="5" placeholder="4:00"></div>
+          <div><label for="mn">최소 휴식(Short)</label><input id="mn" inputmode="numeric" maxlength="5" placeholder="2:00"></div>
+        </div>
+        <p class="hint">매뉴얼: 효과적 휴식 최대 4시간, 휴식은 가능한 2시간 이상.</p>
+      </details>
+    </section>
+    <section class="figbox" aria-label="휴식 스케줄">
+      <div class="manbar" id="manbar"></div>
+      <div id="legs"></div>
+      <div class="legend">
+        <span><i class="d"></i>Duty</span><span><i class="r"></i>Rest</span>
+        <span><i class="w1"></i>WOCL 02–06 KST</span><span><i class="w2"></i>WOCL 14–18 KST</span>
+        <span><i style="border-left:2px dashed var(--acc);width:2px"></i>착륙 전 근무 시작</span>
+      </div>
+      <div id="warns"></div>
+      <div class="calc" id="calc"></div>
+    </section>
+  </div>
+</div></main>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="bar"><h2 style="margin:0">휴식 시간표</h2><button id="copy">브리핑용 텍스트 복사</button></div>
+  <div class="scroll"><table class="stack" id="tbl"></table></div>
+  <textarea id="cpbox" readonly style="position:absolute;left:-9999px;height:1px" aria-hidden="true" tabindex="-1"></textarea>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>패턴 선택 가이드</h2>
+  <div class="cards" id="cards"></div>
+  <p class="foot">버전 2026-12-28.2 · 분 단위 반올림 때문에 매뉴얼 표와 ±1분 차이가 날 수 있습니다. 실제 적용 전 브리핑에서 승무원 피로 상태를 확인하고 조율하세요.</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PATS=[["eq","Equal"],["ssll","Short Short Long Long"],["llss","Long Long Short Short"],["lssl","Long Short Short Long"],["slls","Short Long Long Short"]];
+const GUIDE=[
+ ["eq","Equal","m4","2번의 휴식을 같은 길이로 나눠 각 휴식을 최대로. 특별한 WOCL 고려가 없을 때 기본."],
+ ["ssll","Short·Short·Long·Long","m4","적응된 도시의 주간에 출발해 첫 휴식에 잠들기 어려운 비행. 착륙 편조가 착륙 전 긴 휴식."],
+ ["llss","Long·Long·Short·Short","m4","적응된 도시의 야간(WOCL)에 출발. 이륙 후 첫 휴식에서 WOCL에 맞춰 긴 수면."],
+ ["lssl","Long·Short·Short·Long","m4","P2/F2가 비행 초반 긴 휴식을 원하거나 각자의 WOCL에 맞추려 할 때."],
+ ["slls","Short·Long·Long·Short","m4","중간 휴식을 길게, 또는 WOCL 시간대에 긴 휴식을 배치해 수면을 돕는 패턴."],
+ ["m5","5명 Multiple","m5","5명 근무를 FT×2/5로 균등 배분. 이·착륙은 P1/F1 세트, F1·F2 동시 근무 없음, 부족한 자리는 P2+P3 기장 2명 근무로 채움. P1/F1 휴식은 1회(길게) 또는 2회(각 4시간 안팎) 선택."],
+ ["q4","Quick Turn S-L-S","q4","구간별 2 SET. 착륙 편조가 착륙 전 비행시간의 반을 휴식. 야간 출발 시 최대 연속 근무시간 감소."],
+ ["m3","3명 Multiple","m3","연속 근무시간을 줄여 집중력 유지, 첫 휴식에 못 자도 기회가 한 번 더. 단, 휴식이 짧아 깊은 수면은 어려움."],
+ ["s3","3명 Single","s3","P1·FO가 긴 수면 기회. 단, 실패 시 Backup 없음, 연속 근무가 길어 집중력 저하 가능."],
+ ["q3","3명 Quick Turn","q3","각 구간 PIC는 휴식 없이 근무, 두 기장의 총 근무시간을 같게 맞추고 FO는 P2 중간 근무 동안 휴식."]];
+const PRESETS=[
+ ["ICN–JFK Equal",{mode:"m4",pat:"eq",to1:"01:20",ft1:"12:55",off:"-4"}],
+ ["ICN–JFK SSLL",{mode:"m4",pat:"ssll",to1:"01:20",ft1:"12:55",off:"-4"}],
+ ["JFK–ICN LLSS",{mode:"m4",pat:"llss",to1:"18:10",ft1:"13:42",off:"-4"}],
+ ["ICN–ATL LSSL",{mode:"m4",pat:"lssl",to1:"03:40",ft1:"12:30",off:"-4"}],
+ ["ATL–ICN SLLS",{mode:"m4",pat:"slls",to1:"19:00",ft1:"14:34",off:"-4"}],
+ ["ICN–CGK 왕복",{mode:"q4",to1:"14:00",ft1:"6:20",to2:"01:20",ft2:"6:32",off:"7"}],
+ ["3명 12h",{mode:"m3",to1:"01:00",ft1:"12:00",off:"-7"}],
+ ["3명 QT",{mode:"q3",to1:"13:00",ft1:"5:00",to2:"20:00",ft2:"4:30",off:"8"}]];
+const DEF={c5:"P2",f3:"P1",p5:"2",mode:"m4",pat:"eq",to1:"01:20",ft1:"12:55",to2:"01:20",ft2:"6:32",land:"1:30",off:"-4",mx:"4:00",mn:"2:00"};
+let S=Object.assign({},DEF);
+try{const v=JSON.parse(localStorage.getItem("crewrest.v1")||"null");if(v)S=Object.assign({},DEF,v)}catch(e){}
+const save=()=>{try{localStorage.setItem("crewrest.v1",JSON.stringify(S))}catch(e){}};
+
+const hm=s=>{s=String(s||"").trim().replace(/[^\d:]/g,"");if(!s)return NaN;let h,m;if(s.includes(":")){[h,m]=s.split(":").map(Number)}else if(s.length<=2){h=+s;m=0}else{h=+s.slice(0,-2);m=+s.slice(-2)}return(isFinite(h)&&isFinite(m)&&m<60)?h*60+m:NaN};
+for(const[ks,lo,hi]of[[["to1","to2"],0,1439],[["ft1","ft2"],1,1200],[["land","mx","mn"],1,600]])for(const k of ks){const v=hm(S[k]);if(!(v>=lo&&v<=hi))S[k]=DEF[k]}
+const D=m=>{m=Math.round(m);const n=m<0;m=Math.abs(m);return(n?"−":"")+Math.floor(m/60)+":"+String(m%60).padStart(2,"0")};
+const clk=(abs,off)=>{const t=abs+off*60;const day=Math.floor(t/1440);const r=((t%1440)+1440)%1440;return String(Math.floor(r/60)).padStart(2,"0")+":"+String(r%60).padStart(2,"0")+(day>0?"⁺¹":day<0?"⁻¹":"")};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* seq: blocks of {who: index of resting pilot or -1, m, tag}; build per-pilot rows */
+function rows(people,seq){
+  return people.map((p,i)=>{const segs=[];for(const b of seq){const t=b.on?(b.on.includes(i)?"d":"r"):(b.who===i?"r":"d");const last=segs[segs.length-1];if(last&&last.t===t&&(t==="d"||(!last.tag&&!b.tag)))last.m+=b.m;else segs.push({t,m:b.m,tag:t==="r"?b.tag:""})}return{name:p[0],role:p[1],segs}});
+}
+const mk=(people,seq)=>({people,seq});
+const resting=(b,i)=>b.on?!b.on.includes(i):b.who===i;
+function compute(){
+  const R=base(),man=S.man;
+  const ok=!!man&&man.mode===S.mode&&man.legs.length===R.legs.length&&R.legs.every((g,i)=>man.legs[i].length===g.rows.seq.length&&man.legs[i].reduce((a,b)=>a+b,0)===g.T&&g.rows.people.every((_,q)=>Math.abs(g.rows.seq.reduce((a,b,k)=>a+(resting(b,q)?man.legs[i][k]-b.m:0),0))<=2));
+  if(man&&!ok)S.man=null;
+  R.legs.forEach((g,i)=>{const{people,seq}=g.rows;if(ok)seq.forEach((b,j)=>b.m=man.legs[i][j]);g.seq=seq;if(ok)seq.forEach(b=>b.tag="");g.rows=rows(people,seq);if(ok&&g.L)g.L=seq[seq.length-1].m});
+  if(ok){R.manual=true;R.W=[];R.calc=["수동 조정 · 총 휴식·근무 시간은 균등 배분값을 유지합니다."]}
+  if(R.legs.length){const tot=new Map();R.legs.forEach(g=>g.rows.forEach(r=>{const t=tot.get(r.name)||{r:0,d:0};r.segs.forEach(x=>t[x.t]+=x.m);tot.set(r.name,t)}));
+    R.calc.push("총 휴식 / 근무: "+[...tot].map(([n,t])=>`${n} ${D(t.r)} / ${D(t.d)}`).join(" · "))}
+  return R;
+}
+function base(){
+  const c1=S.c5==="P3"?2:1,c2=3-c1,n1=c1===1?"P2":"P3",n2=c1===1?"P3":"P2";
+  const fA=S.f3==="FO"?2:0,fB=2-fA,fN=fA?"FO":"P1",gN=fA?"P1":"FO";
+  const L=hm(S.land)||90,MX=hm(S.mx)||240,MN=hm(S.mn)||120,W=[],legs=[],calc=[];
+  const T1=hm(S.ft1),O1=hm(S.to1),T2=hm(S.ft2),O2=hm(S.to2);
+  if(!(T1>0)||!(O1>=0)){W.push("T/O 시각과 Flight Time을 입력하세요.");return{legs,W,calc}}
+  const two=S.mode==="q4"||S.mode==="q3";
+  if(O1>=1440||(two&&O2>=1440)){W.push("T/O 시각은 00:00–23:59로 입력하세요.");return{legs,W,calc}}
+  if(T1>1200||(two&&T2>1200)){W.push("Flight Time은 20:00 이하로 입력하세요.");return{legs,W,calc}}
+  if(L>=T1){W.push("착륙 전 근무가 Flight Time보다 깁니다.");return{legs,W,calc}}
+  if(S.mode==="m4"){
+    const T=T1,R1=Math.floor(T/2),R2=T-L-R1;let s1,s2,s3,s4,t1="",t3="",t2="",t4="";
+    if(R2<=0){W.push("Flight Time이 너무 짧습니다.");return{legs,W,calc}}
+    if(S.pat==="eq"){s2=Math.floor(R1/2);s4=R1-s2;s3=Math.floor(R2/2);s1=R2-s3;
+      calc.push(`P1/F1 총 휴식 = FT ÷ 2 = ${D(R1)} → ${D(s2)} + ${D(s4)} (Equal)`,`P2/F2 총 휴식 = ${D(T)} − ${D(R1)} − 착륙 전 ${D(L)} = ${D(R2)} → ${D(s1)} + ${D(s3)}, 착륙 전 ${D(L)} 휴식 추가`)}
+    else{
+      let pl=Math.min(MX,R1),ps=R1-pl;if(ps>pl){pl=Math.ceil(R1/2);ps=R1-pl;W.push(`P1/F1 휴식 ${D(R1)}이 최대 휴식 ×2를 넘어 Long/Short를 반반으로 조정했습니다.`)}
+      if(ps<MN)W.push(`P1/F1 Short ${D(ps)}가 최소 휴식 ${D(MN)}보다 짧습니다. Equal 패턴을 검토하세요.`);
+      let qs=Math.min(MN,Math.floor(R2/2)),ql=R2-qs;if(qs<MN)W.push(`P2/F2 휴식 ${D(R2)}이 짧아 Short를 ${D(qs)}로 줄였습니다.`);
+      const o={ssll:["S","S","L","L"],llss:["L","L","S","S"],lssl:["L","S","S","L"],slls:["S","L","L","S"]}[S.pat];
+      s1=o[0]==="L"?ql:qs;s3=o[2]==="L"?ql:qs;s2=o[1]==="L"?pl:ps;s4=o[3]==="L"?pl:ps;[t1,t2,t3,t4]=o;
+      calc.push(`P1/F1 총 휴식 = FT ÷ 2 = ${D(R1)} → Long ${D(pl)} (최대 ${D(MX)}) + Short ${D(ps)}`,`P2/F2 총 휴식 = ${D(T)} − ${D(R1)} − 착륙 전 ${D(L)} = ${D(R2)} → Short ${D(qs)} (최소 ${D(MN)}) + Long ${D(ql)}, 착륙 전 ${D(L)} 휴식 추가`)}
+    legs.push({to:O1,T,L,rows:mk([["P1/F1","이착륙 편조"],["P2/F2","순항 편조"]],[{who:1,m:s1,tag:t1},{who:0,m:s2,tag:t2},{who:1,m:s3,tag:t3},{who:0,m:s4,tag:t4},{who:1,m:L,tag:""}])});
+  }else if(S.mode==="m5"){
+    const T=T1,Dd=Math.round(2*T/5),P=[["P1","이착륙"],["P2","순항"],["P3","순항"],["F1","이착륙"],["F2","순항"]];
+    calc.push(`1인당 근무 = FT × 2/5 = ${D(Dd)} · 휴식 ${D(T-Dd)} (5명 균등, F1·F2 동시 근무 없음)`);
+    if(S.p5==="1"){
+      const A=Dd-L,N=T-A-L,x=Math.round(N/3),y=Math.round(N/3),z=N-x-y;
+      if(A<30){W.push("FT가 너무 짧거나 착륙 전 근무가 너무 깁니다.");return{legs,W,calc}}
+      calc.push(`P1/F1: 이륙 후 ${D(A)} + 착륙 전 ${D(L)} 근무, 중간 ${D(N)} 1회 휴식`,`P1/F1 휴식 중: ${n1}+F2 ${D(x)} → P2+P3 ${D(y)} → ${n2}+F2 ${D(z)}`);
+      legs.push({to:O1,T,L,rows:mk(P,[{on:[0,3],m:A},{on:[c1,4],m:x},{on:[1,2],m:y},{on:[c2,4],m:z},{on:[0,3],m:L}])});
+    }else{
+      const A=Math.floor((Dd-L)/2),mm=Dd-L-A,N=T-Dd,a=Math.round(N/3),b=Math.floor((N-2*a)/2),c=N-2*a-b;
+      if(A<30||b<15){W.push("FT가 너무 짧거나 착륙 전 근무가 너무 깁니다.");return{legs,W,calc}}
+      calc.push(`P1/F1: 이륙 후 ${D(A)} → 중간 ${D(mm)} → 착륙 전 ${D(L)} 근무, 휴식 ${D(a+b)} + ${D(c+a)} 2회`,`P1/F1 휴식 중: ${n1}+F2 ${D(a)} → P2+P3 ${D(b)} / P2+P3 ${D(c)} → ${n2}+F2 ${D(a)}`);
+      legs.push({to:O1,T,L,rows:mk(P,[{on:[0,3],m:A},{on:[c1,4],m:a},{on:[1,2],m:b},{on:[0,3],m:mm},{on:[1,2],m:c},{on:[c2,4],m:a},{on:[0,3],m:L}])});
+    }
+  }else if(S.mode==="q4"){
+    [[O1,T1,"1구간"],[O2,T2,"2구간"]].forEach(([O,T,n],k)=>{
+      if(!(T>0)||!(O>=0)){if(k)W.push("2구간 T/O와 FT를 입력하세요.");return}
+      const R1=Math.floor(T/2),s1=T-R1-L;if(s1<=0){W.push(n+" FT가 너무 짧습니다.");return}
+      calc.push(`${n}: P1/F1 휴식 = FT ÷ 2 = ${D(R1)} (Long) · P2/F2 휴식 = ${D(s1)} (Short) + 착륙 전 ${D(L)}`);
+      legs.push({name:n,to:O,T,L,rows:mk([["P1/F1","이착륙 편조"],["P2/F2","순항 편조"]],[{who:1,m:s1,tag:"S"},{who:0,m:R1,tag:"L"},{who:1,m:L,tag:"S"}])})});
+  }else if(S.mode==="m3"){
+    const T=T1,R=Math.floor(T/3),b1=Math.floor(R/2),b2=R-b1,P2=T-2*R;let a=L,c=P2-2*a;
+    if(c<30){a=Math.round(P2*.375);c=P2-2*a;W.push("FT가 짧아 P2의 이륙·착륙 휴식을 비율(3:2:3)로 나눴습니다.")}
+    calc.push(`1인당 휴식 = FT ÷ 3 = ${D(R)} · ${fN} 먼저 휴식, ${fN}·${gN}는 ${D(b1)} + ${D(b2)}`,`P2 휴식 = 이륙 후 ${D(a)} + 중간 ${D(c)} + 착륙 전 ${D(a)} (P1·FO가 이착륙 근무)`);
+    legs.push({to:O1,T,L:a,rows:mk([["P1",""],["P2",""],["FO",""]],[{who:1,m:a},{who:fA,m:b1},{who:fB,m:b1},{who:1,m:c},{who:fA,m:b2},{who:fB,m:b2},{who:1,m:a}])});
+  }else if(S.mode==="s3"){
+    const T=T1,R=Math.floor(T/3),P2=T-2*R,f=P2-L;
+    if(f<0){W.push("FT가 너무 짧습니다.");return{legs,W,calc}}
+    calc.push(`1인당 휴식 = FT ÷ 3 = ${D(R)} (${fN} 먼저, ${gN} 나중 · 각 1회)`,`P2 휴식 = 이륙 후 ${D(f)} + 착륙 전 ${D(L)}`);
+    legs.push({to:O1,T,L,rows:mk([["P1",""],["P2",""],["FO",""]],[{who:1,m:f},{who:fA,m:R},{who:fB,m:R},{who:1,m:L}])});
+  }else{
+    if(!(T2>0)||!(O2>=0)){W.push("2구간 T/O와 FT를 입력하세요.");return{legs,W,calc}}
+    const Dt=Math.round(2*(T1+T2)/3),m1=Dt-T2,m2=Dt-T1;
+    if(m1<=0||m2<=0||m1>=T1||m2>=T2){W.push("두 구간 시간 차이가 커서 근무시간을 균등하게 맞출 수 없습니다.");return{legs,W,calc}}
+    const a1=Math.floor((T1-m1)/2),a2=Math.floor((T2-m2)/2);
+    calc.push(`1인당 총 근무 = (${D(T1)} + ${D(T2)}) × 2/3 = ${D(Dt)} · 총 휴식 ${D(T1+T2-Dt)}`,`P2 중간 근무: 1구간 ${D(Dt)} − ${D(T2)} = ${D(m1)}, 2구간 ${D(Dt)} − ${D(T1)} = ${D(m2)}`,`FO 근무: 1구간 ${D(a1)} + ${D(T1-m1-a1)}, 2구간 ${D(a2)} + ${D(T2-m2-a2)}`);
+    legs.push({name:"1구간",to:O1,T:T1,L:0,rows:mk([["기장 A","PIC"],["기장 B","P2"],["FO",""]],[{who:1,m:a1},{who:2,m:m1},{who:1,m:T1-m1-a1}])});
+    legs.push({name:"2구간",to:O2,T:T2,L:0,rows:mk([["기장 A","P2"],["기장 B","PIC"],["FO",""]],[{who:0,m:a2},{who:2,m:m2},{who:0,m:T2-m2-a2}])});
+  }
+  return{legs,W,calc};
+}
+function wocl(s,e){const out=[];const d0=Math.floor((s+540)/1440)-1,d1=Math.floor((e+540)/1440)+1;for(let d=d0;d<=d1;d++)for(const[a,b,c]of[[120,360,"w1"],[840,1080,"w2"]]){const x=Math.max(s,d*1440+a-540),y=Math.min(e,d*1440+b-540);if(y>x)out.push([x,y,c])}return out}
+function legHTML(g,li){
+  let cum=0;const hs=g.seq.slice(0,-1).map((b,j)=>{cum+=b.m;const act=drag&&drag.li===li&&drag.j===j;const tc=clk(g.to+cum,0)+"Z";
+    return`<div class="hd${act?" act":""}" data-l="${li}" data-j="${j}" style="left:calc(var(--lw) + (100% - var(--lw)) * ${cum/g.T})" role="slider" tabindex="0" aria-label="경계 ${j+1} (좌우 화살표로 5분 이동)" aria-valuetext="${tc}">${act?`<span class="bub">${tc} · ${D(g.seq[j].m)} | ${D(g.seq[j+1].m)}</span>`:""}</div>`}).join("");
+  const T=g.T,pct=m=>m/T*100,end=g.to+T;let ticks="";
+  const step=T>600?2:1;for(let h=step;h*60<T;h+=step)ticks+=`<i style="left:${pct(h*60)}%"></i><em style="left:${pct(h*60)}%">${h}h</em>`;
+  const ov=wocl(g.to,end).map(([x,y,c])=>`<i class="${c}" style="left:${pct(x-g.to)}%;width:${pct(y-x)}%"></i>`).join("");
+  const rws=g.rows.map(r=>{let t=g.to;const segs=r.segs.map(sg=>{const st=t;t+=sg.m;const w=pct(sg.m);const tip=`${r.name} ${sg.t==="r"?"휴식":"근무"} ${clk(st,0)}Z–${clk(t,0)}Z (${D(sg.m)})`;
+    return`<div class="seg ${sg.t}" style="flex:${sg.m} 1 0" title="${esc(tip)}">${w>5?`<b>${D(sg.m)}${sg.tag&&w>8?`<span class="tag">${sg.tag}</span>`:""}</b>`:""}${w>11?`<small>${clk(st,0)}Z</small>`:""}</div>`}).join("");
+    return`<div class="row"><div class="who">${esc(r.name)}<small>${esc(r.role)}</small></div><div class="track">${segs}</div></div>`}).join("");
+  const ld=g.L?`<div class="ldl" style="left:calc(var(--lw) + (100% - var(--lw)) * ${(T-g.L)/T})"></div>`:"";
+  return`<div class="leg"><div class="leghd"><b>${g.name?esc(g.name)+" · ":""}T/O ${clk(g.to,0)}Z → L/D ${clk(end,0)}Z</b><span>FT ${D(T)}</span><span>KST ${clk(g.to,9)} → ${clk(end,9)}</span></div>
+  <div class="chart"><div class="axis"><span></span><div class="ticks">${ticks}</div></div><div class="ov">${ov}</div>${rws}${ld}${hs}<div class="wrow"><span>WOCL</span><div class="wtrack"></div></div></div></div>`;
+}
+/* OFP SUMMARY에서 받은 값. 새 OFP이거나 이륙시간이 바뀌었을 때만 넣고, 그 뒤 직접 고친 값은 지킨다. Quick Turn은 어느 구간인지 알 수 없어 고르게 한다 */
+let OFP=null;
+const twoLeg=()=>S.mode==="q4"||S.mode==="q3";
+const ofpVal=()=>({to:OFP.to.slice(0,2)+":"+OFP.to.slice(2),ft:Math.floor(OFP.ft/60)+":"+String(OFP.ft%60).padStart(2,"0")});
+const legIs=n=>{const v=ofpVal();return hm(S["to"+n])===hm(v.to)&&hm(S["ft"+n])===hm(v.ft)};
+function putOfp(n){const v=ofpVal();S["to"+n]=v.to;S["ft"+n]=v.ft;if(OFP.off!=null)S.off=String(OFP.off/60);S.ofpKey=OFP.key;S.man=null;sync();render()}
+function autoOfp(){if(OFP&&!twoLeg()&&S.ofpKey!==OFP.key)putOfp(1)}
+function ofpBar(){
+  const b=$("ofpbar");b.hidden=!OFP;if(!OFP)return;const v=ofpVal();
+  const t=`<b>${esc(OFP.flight)} ${esc(OFP.route)}</b><span>${OFP.tko?"입력한 이륙시간":"OFP ETD"} ${v.to}Z · 비행 ${v.ft}</span>`;
+  b.innerHTML=t+(twoLeg()?[1,2].map(n=>`<button type="button" data-n="${n}" class="${legIs(n)?"on":""}">${n}구간에 넣기</button>`).join(""):legIs(1)?`<span class="hint" style="margin:0">이 값으로 계산했습니다. 아래에서 바꿀 수 있습니다.</span>`:`<button type="button" data-n="1">OFP 값으로 되돌리기</button>`);
+}
+$("ofpbar").addEventListener("click",e=>{const b=e.target.closest("button");if(b&&OFP)putOfp(+b.dataset.n)});
+let last=null;
+function render(){
+  const R=compute();last=R;const off=parseFloat(S.off);const o=isFinite(off)?off:0;
+  $("legs").innerHTML=R.legs.map((g,i)=>legHTML(g,i)).join("")||`<div class="empty"><b>차트를 그릴 수 없습니다</b><p>${esc(R.W[0]||"입력값을 확인하세요.")}</p><button type="button" id="reset">입력값 초기화</button></div>`;
+  $("manbar").innerHTML=R.manual?`<span class="mtag">수동 조정됨</span><button type="button" id="revert">패턴 값으로 되돌리기</button>`:(R.legs.length?`<span class="hint" style="margin:0">경계를 끌면 5분 단위로 조정되고, 각자의 총 휴식·근무가 유지되도록 다른 구간도 함께 바뀝니다.</span>`:"");
+  $("warns").innerHTML=R.W.map(w=>`<p class="warn">${esc(w)}</p>`).join("");
+  $("calc").innerHTML=R.calc.map(c=>`<p>${esc(c)}</p>`).join("");$("calc").style.display=R.calc.length?"":"none";
+  let body="";const multi=R.legs.length>1;
+  R.legs.forEach(g=>g.rows.forEach(r=>{let t=g.to,n=0;r.segs.forEach(sg=>{const st=t;t+=sg.m;if(sg.t!=="r")return;n++;
+    body+=`<tr><td>${esc((multi?g.name+" ":"")+r.name)}</td><td>${n}차${sg.tag?` <span class="tag">${sg.tag}</span>`:""}</td><td class="t">${D(sg.m)}</td><td class="t">${clk(st,0)}–${clk(t,0)}</td><td class="t">${clk(st,9)}–${clk(t,9)}</td><td class="t">${clk(st,o)}–${clk(t,o)}</td></tr>`})}));
+  $("tbl").innerHTML=`<thead><tr><th>조종사</th><th>휴식</th><th>시간</th><th>UTC</th><th>KST</th><th>현지 (UTC${o>=0?"+":""}${o})</th></tr></thead><tbody>${body||`<tr><td colspan="6">입력값을 확인하세요.</td></tr>`}</tbody>`;
+  const m=S.mode,cur=m==="m4"?S.pat:m;
+  $("cards").innerHTML=GUIDE.map(([k,t,md,d])=>`<div class="card${k===cur?" cur":""}"><b>${esc(t)}</b>${esc(d)}</div>`).join("");
+  $("patWrap").style.display=m==="m4"?"":"none";$("p5Wrap").style.display=m==="m5"?"":"none";$("f3Wrap").style.display=(m==="m3"||m==="s3")?"":"none";
+  $("f3").innerHTML=[["P1","P1 먼저"],["FO","FO 먼저"]].map(([k,t])=>`<button type="button" data-v="${k}" class="${S.f3===k?"on":""}" aria-pressed="${S.f3===k}">${t}</button>`).join("");
+  $("c5").innerHTML=[["P2","P2 먼저 근무"],["P3","P3 먼저 근무"]].map(([k,t])=>`<button type="button" data-v="${k}" class="${S.c5===k?"on":""}" aria-pressed="${S.c5===k}">${t}</button>`).join("");
+  $("p5").innerHTML=[["1","1회 휴식"],["2","2회 휴식"]].map(([k,t])=>`<button type="button" data-v="${k}" class="${S.p5===k?"on":""}" aria-pressed="${S.p5===k}">${t}</button>`).join("");$("leg2").style.display=(m==="q4"||m==="q3")?"":"none";
+  $("to1l").textContent=(m==="q4"||m==="q3")?"1구간 T/O (UTC)":"T/O (UTC)";$("ft1l").textContent=(m==="q4"||m==="q3")?"1구간 FT":"Flight Time";
+  $("pats").innerHTML=PATS.map(([k,t])=>`<button type="button" data-p="${k}" class="${S.pat===k?"on":""}" aria-pressed="${S.pat===k}">${t}</button>`).join("");
+  save();ofpBar();
+  const g0=R.legs.length===1&&OFP&&legIs(1)?R.legs[0]:null;let first=null;
+  if(g0)g0.rows.forEach(r=>{let t=g0.to;for(const x of r.segs){if(x.t==="r"){if(!first||t<first.t)first={t,e:t+x.m,n:r.name};break}t+=x.m}});
+  nfAddon.send({type:"rest-plan",key:g0?OFP.key:"",rows:g0?g0.rows.map(r=>({name:r.name,segs:r.segs.map(x=>({t:x.t,m:x.m}))})):[],note:first?`첫 휴식 ${first.n} ${clk(first.t,0)}–${clk(first.e,0)}Z`:""});
+}
+function tabs(){$("tabs").innerHTML=[...$("mode").options].map(o=>`<button type="button" role="tab" data-m="${o.value}" class="${S.mode===o.value?"on":""}" aria-selected="${S.mode===o.value}">${esc(o.textContent)}</button>`).join("")}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.mode=b.dataset.m;S.man=null;$("mode").value=S.mode;tabs();render();autoOfp()});
+function sync(){for(const k of["mode","to1","ft1","to2","ft2","land","off","mx","mn"])$(k).value=S[k]}
+$("c5").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.c5=b.dataset.v;render()});
+$("f3").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.f3=b.dataset.v;render()});
+$("p5").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.p5=b.dataset.v;S.man=null;render()});
+$("pats").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.pat=b.dataset.p;S.man=null;render()});
+for(const k of["mode","to1","ft1","to2","ft2","land","off","mx","mn"])$(k).addEventListener("input",()=>{S[k]=$(k).value;if(k!=="off"&&k!=="mode")S.man=null;render()});
+let drag=null;const MINB=30;
+/* Every pilot's total rest is kept: a move is a -1/0/+1 change per block that sums to zero for each pilot. */
+function fairMoves(seq,np,j){
+  const n=seq.length,out=[],v=Array(n).fill(0),rs=[];
+  for(let i=0;i<np;i++)rs.push(seq.map(b=>resting(b,i)?1:0));
+  const rec=k=>{
+    if(k===n){let pre=0;for(let x=0;x<=j;x++)pre+=v[x];
+      if(pre!==1||v.reduce((a,x)=>a+x,0)!==0||rs.some(r=>r.reduce((a,x,q)=>a+x*v[q],0)!==0))return;
+      let c=0,edges=0,cost=0;v.forEach((x,q)=>{if(x)cost+=1;c+=x;if(c)edges++});
+      if(v[n-1]&&j!==n-2)cost+=10;out.push({v:v.slice(),cost:cost+edges*.1});return}
+    for(const x of[0,1,-1]){v[k]=x;rec(k+1)}v[k]=0};
+  rec(0);return out.sort((a,b)=>a.cost-b.cost).map(o=>o.v);
+}
+function fairShift(seq,np,j,start,delta){
+  let m=start.slice(),left=Math.abs(delta);const sg=Math.sign(delta),mins=start.map(x=>Math.min(MINB,x));
+  for(const v of fairMoves(seq,np,j)){if(!left)break;let k=left;
+    v.forEach((x,q)=>{if(x*sg<0)k=Math.min(k,m[q]-mins[q])});
+    if(k>0){m=m.map((x,q)=>x+v[q]*sg*k);left-=k}}
+  return m;
+}
+function moveB(li,j,abs,start){
+  const g=last&&last.legs[li];if(!g)return;const cur=g.seq.map(b=>b.m),st=start||cur;let pos=g.to;for(let k=0;k<=j;k++)pos+=st[k];
+  const seq=fairShift(g.seq,g.rows.length,j,st,Math.round(abs/5)*5-pos);
+  if(seq.every((x,k)=>x===cur[k]))return;
+  if(!S.man)S.man={mode:S.mode,land0:S.land,legs:last.legs.map(x=>x.seq.map(b=>b.m))};
+  S.man.legs[li]=seq;
+  if(last.legs.length===1&&g.L&&seq[seq.length-1]!==cur[cur.length-1]){S.land=D(seq[seq.length-1]);$("land").value=S.land}
+  render();
+}
+const dragTo=e=>{const ch=document.querySelectorAll("#legs .chart")[drag.li],g=last.legs[drag.li];if(!ch||!g)return;const r=ch.getBoundingClientRect(),lw=parseFloat(getComputedStyle(ch).getPropertyValue("--lw"))||92;
+  const f=Math.max(0,Math.min(1,(e.clientX-r.left-lw)/(r.width-lw)));moveB(drag.li,drag.j,g.to+f*g.T,drag.start)};
+$("legs").addEventListener("pointerdown",e=>{const h=e.target.closest(".hd");if(!h)return;e.preventDefault();drag={li:+h.dataset.l,j:+h.dataset.j,start:last.legs[+h.dataset.l].seq.map(b=>b.m)};render()});
+window.addEventListener("pointermove",e=>{if(drag){e.preventDefault();dragTo(e)}},{passive:false});
+const endDrag=()=>{if(drag){drag=null;render()}};
+window.addEventListener("pointerup",endDrag);window.addEventListener("pointercancel",endDrag);
+$("legs").addEventListener("keydown",e=>{const h=e.target.closest(".hd");if(!h||!["ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();
+  const li=+h.dataset.l,j=+h.dataset.j,g=last.legs[li];let cum=0;for(let k=0;k<=j;k++)cum+=g.seq[k].m;
+  moveB(li,j,g.to+cum+(e.key==="ArrowRight"?5:-5));const n=document.querySelector(`.hd[data-l="${li}"][data-j="${j}"]`);if(n)n.focus()});
+$("legs").addEventListener("click",e=>{if(!e.target.closest("#reset"))return;S=Object.assign({},DEF,{mode:S.mode,pat:S.pat,p5:S.p5,c5:S.c5,f3:S.f3,off:S.off});sync();render()});
+$("manbar").addEventListener("click",e=>{if(!e.target.closest("#revert")||!S.man)return;S.land=S.man.land0||S.land;$("land").value=S.land;S.man=null;render()});
+const fmtIn=(k,force)=>{const el=$(k),v=el.value.trim();if(!/^\d{3,4}$/.test(v)||(!force&&v.length<4))return;const m=hm(v);if(!isFinite(m))return;const clockF=k==="to1"||k==="to2";if(clockF&&m>=1440)return;const h=Math.floor(m/60),mm=String(m%60).padStart(2,"0");el.value=(clockF?String(h).padStart(2,"0"):h)+":"+mm;S[k]=el.value;render()};
+for(const k of["to1","ft1","to2","ft2","land","mx","mn"]){$(k).addEventListener("input",e=>{if(!e.inputType||e.inputType.startsWith("insert"))fmtIn(k,false)});$(k).addEventListener("blur",()=>fmtIn(k,true))}
+$("copy").addEventListener("click",async()=>{
+  const R=last;if(!R||!R.legs.length)return;const off=parseFloat(S.off)||0;
+  const mname=$("mode").selectedOptions[0].textContent+(S.mode==="m4"?" / "+PATS.find(p=>p[0]===S.pat)[1]:"")+(S.mode==="m5"?" / P1·F1 휴식 "+S.p5+"회 / "+S.c5+" 먼저 근무":"")+((S.mode==="m3"||S.mode==="s3")?" / "+S.f3+" 먼저 휴식":"");
+  let txt=`[In-flight Rest] ${mname}${R.manual?" (수동 조정)":""}\n`;
+  R.legs.forEach(g=>{txt+=`${g.name?g.name+" ":""}T/O ${clk(g.to,0)}Z  L/D ${clk(g.to+g.T,0)}Z  FT ${D(g.T)}\n`;
+    g.rows.forEach(r=>{let t=g.to;const rs=[];r.segs.forEach(sg=>{const st=t;t+=sg.m;if(sg.t==="r")rs.push(`${clk(st,0)}-${clk(t,0)}Z (${D(sg.m)}, KST ${clk(st,9)}-${clk(t,9)})`)});txt+=`  ${r.name}: ${rs.join(" / ")}\n`})});
+  const btn=$("copy");try{await navigator.clipboard.writeText(txt);btn.textContent="복사됨"}catch(e){const a=$("cpbox");a.value=txt;a.select();try{document.execCommand("copy");btn.textContent="복사됨"}catch(_){btn.textContent="복사 실패"}}
+  setTimeout(()=>btn.textContent="브리핑용 텍스트 복사",1600)});
+sync();tabs();render();
+nfAddon.onOfp(o=>{OFP=o;autoOfp();render()});
+}
+</script>
+</body>
+</html>
