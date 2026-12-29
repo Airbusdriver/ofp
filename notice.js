@@ -67,9 +67,9 @@ export function parseNotice(T, ofp = {}) {
   return r;
 }
 
-/** 계획 BLOCK(RAMP OUT)과 센터 탱크 확인 범위 비교. 단위가 다르거나 값이 없으면 null */
-export function blockVsRange(it, fu) {
+/** BLOCK(blk: FUEL & LOAD에서 바꾼 값, 없으면 OFP RAMP OUT)과 센터 탱크 확인 범위 비교. 단위가 다르거나 값이 없으면 null */
+export function blockVsRange(it, fu, blk = null) {
   if (!fu || !fu.ramp || fu.unit !== it.unit) return null;
-  const v = fu.ramp.f * fu.unitBase;
+  const v = (blk ?? fu.ramp.f) * fu.unitBase;
   return { v, st: v < it.lo ? 'below' : v > it.hi ? 'above' : 'in', d: v < it.lo ? it.lo - v : v > it.hi ? v - it.hi : 0 };
 }
