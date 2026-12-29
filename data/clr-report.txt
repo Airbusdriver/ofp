@@ -1,5 +1,13 @@
 2026-12-29
-같음 RKSI [{"from":"2026-12-23","m":10,"e":5},{"from":"2027-01-20","m":10,"e":5}]
+실패 RKSI Command failed: curl -sSL --compressed --connect-timeout 60 --max-time 180 --retry 5 --retry-delay 15 --retry-all-errors -A ofp-clr/1.0 (personal use; github.com/Airbusdriver/ofp) -w 
+%{http_code} https://aim.koca.go.kr/eaipPub/Package/history-en-GB.html
+curl: (28) Connection timed out after 60000 milliseconds
+curl: (28) Connection timed out after 60002 milliseconds
+curl: (28) Connection timed out after 60002 milliseconds
+curl: (28) Connection timed out after 60002 milliseconds
+curl: (28) Connection timed out after 60002 milliseconds
+curl: (28) Connection timed out after 60001 milliseconds
+
 같음 VHHH [{"from":"2026-12-24","m":40,"e":null},{"from":"2027-01-21","m":40,"e":null},{"from":"2027-02-18","m":40,"e":null}]
 같음 VTBS [{"from":"2026-12-24","m":20,"e":null},{"from":"2027-01-21","m":20,"e":null}]
 같음 LEMD [{"from":"2026-12-24","m":30,"e":null}]
