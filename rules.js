@@ -5,7 +5,7 @@
 const DB = 'ofp-rules', ST = 'kv', KEY = 'bundle', DAY = 86400000;
 export const RULES_URL = 'https://api.github.com/repos/Airbusdriver/aip-cards/contents/';
 
-async function tx(mode, fn) {
+export async function tx(mode, fn) {
   const db = await new Promise((ok, no) => {
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(ST);
@@ -39,7 +39,7 @@ export const rulesStore = {
     this.data = x; try { await navigator.storage?.persist?.(); } catch { }
     return `AIP 카드 ${Object.keys(x.airports).length}개 공항 불러옴`;
   },
-  async clear() { await tx('readwrite', s => s.clear()); this.data = null; },
+  async clear() { await tx('readwrite', s => s.delete(KEY)); this.data = null; },
 };
 
 async function get(key, file, ms = 20000) {
@@ -73,9 +73,9 @@ export const allCards = l => (l || []).flatMap(p => p.cards);
 export function rulesPair(d, ofp, ctx) {
   return [['dep', '출발', ofp.dep, ctx.etd], ['arr', '도착', ofp.dest, ctx.eta]].filter(x => x[2]).map(([k, role, icao, t]) => { const a = d?.airports[icao] || null; return { k, role, icao, t, a, v: a ? validity(a.from, a.to, t) : '' }; });
 }
-export function rulesCount(d, pair) {
-  if (!d) return '없음';
+export function rulesCount(d, pair, jepp = false) {
+  if (!d) return jepp ? 'JEPP' : '없음';
   if (pair.some(p => p.a && p.v !== 'ok')) return '판 확인';
   const n = pair.reduce((s, p) => s + (p.a?.kind === 'cards' ? allCards(p.a[p.k]).length : 0), 0);
-  return n || (pair.some(p => p.a) ? '원문' : '없음');
+  return n || (pair.some(p => p.a) ? '원문' : jepp ? 'JEPP' : '없음');
 }
