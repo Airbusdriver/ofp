@@ -60,18 +60,18 @@ const OLD = '<span class="rl-lv rl-Jx">다시 번역 필요</span>';
 function koBody(st, k) {
   const chg = [...k.pages, ...k.gone.map(l => `${l}(없어짐)`)];
   const item = x => `<li${x.v !== undefined ? ' class="ko-v"' : ''}><div>${k.items.has(x) ? `${OLD} ` : ''}${x.lv ? `<span class="rl-lv rl-${x.lv}">${LV[x.lv]} · <span lang="en">${esc(x.w)}</span></span> ` : ''}${esc(x.t)}</div>${x.v !== undefined ? ` <b>${esc(x.v)}</b>` : ''}${x.s?.length ? `<ul>${x.s.map(y => `<li>${esc(y)}</li>`).join('')}</ul>` : ''}</li>`;
-  return `<div class="rl-r note">한글은 Claude가 ${esc(st.ko.at)}에 번역했습니다. 뜻이 다르면 아래 영어 원문이 기준입니다.</div>`
-    + (chg.length ? `<div class="rl-r rl-late" role="alert">원문이 바뀌어 다시 번역이 필요합니다: ${chg.map(esc).join(', ')}. ${k.items.size ? `표시한 ${k.items.size}개 항목은 이전 원문의 번역입니다. ` : ''}새로 생긴 내용은 번역에 없을 수 있으니 영어 원문을 확인하세요.</div>` : '')
-    + `<div class="ko">${st.ko.secs.map(s => `<section><h4>${esc(s.h)} <span class="note">${[...new Set(s.i.flatMap(x => x.src.map(y => y[0])))].map(esc).join(' · ')}</span></h4><ul>${s.i.map(item).join('')}</ul></section>`).join('')}</div><h4 class="ko-en">영어 원문 · 쪽 그림</h4>`;
+  return `<div class="rl-r note">한글은 Claude가 ${esc(st.ko.at)}에 번역했습니다. 뜻이 다르면 아래 쪽 그림의 원문이 기준입니다.</div>`
+    + (chg.length ? `<div class="rl-r rl-late" role="alert">원문이 바뀌어 다시 번역이 필요합니다: ${chg.map(esc).join(', ')}. ${k.items.size ? `표시한 ${k.items.size}개 항목은 이전 원문의 번역입니다. ` : ''}새로 생긴 내용은 번역에 없을 수 있으니 쪽 그림을 확인하세요.</div>` : '')
+    + `<div class="ko">${st.ko.secs.map(s => `<section><h4>${esc(s.h)} <span class="note">${[...new Set(s.i.flatMap(x => x.src.map(y => y[0])))].map(esc).join(' · ')}</span></h4><ul>${s.i.map(item).join('')}</ul></section>`).join('')}</div><h4 class="ko-en">쪽 그림</h4>`;
 }
 /** 그 나라 Jeppesen 원문 전체. 쪽마다 개정일을 적고, 저장된 쪽 그림이 있으면 펼칠 때 불러온다 */
 function jeppFold(ui, st, jd, t) {
   if (!st || !st.pages.length) return '';
   const late = t != null && t > Date.parse(jd.made) + 28 * 86400000, k = koState(st), old = !!k && (k.pages.size > 0 || k.gone.length > 0);
-  const body = `<div class="rl-r note">${esc(jd.src || '')} · ${esc(jd.made)} 자료 · 매뉴얼 전체 개정 번호는 없고 쪽마다 개정일이 다릅니다. 표는 글자 순서가 섞일 수 있어 그림이나 원본 쪽에서 확인하세요.${st.cmp.length ? '' : ' 이 나라는 아직 AIP와 대조하지 않았습니다.'}</div>`
+  const body = `<div class="rl-r note">${esc(jd.src || '')} · ${esc(jd.made)} 자료 · 매뉴얼 전체 개정 번호는 없고 쪽마다 개정일이 다릅니다. ${k ? '' : '표는 글자 순서가 섞일 수 있어 그림이나 원본 쪽에서 확인하세요.'}${st.cmp.length ? '' : ' 이 나라는 아직 AIP와 대조하지 않았습니다.'}</div>`
     + (late ? '<div class="rl-r rl-late">비행일이 이 자료를 받은 날에서 28일 넘게 지났습니다. 그 사이 개정됐을 수 있습니다.</div>' : '')
     + (k ? koBody(st, k) : '')
-    + st.pages.map(p => { const id = `jp${p.p}`, o = ui.fold.has(id); return `<div class="rl-jp"><button type="button" class="rl-h" data-rlf="${id}" aria-expanded="${o}"><b>${esc(p.l)}</b><span class="note">${esc(jrev(p))} · 원본 ${p.p}쪽</span>${k?.pages.has(p.l) ? OLD : ''}<span class="rl-more">${o ? '접기' : '펼치기'}</span></button><div class="rl-fb"${o ? '' : ' hidden'}><div class="rl-im" data-jimg="${p.p}"></div>${p.t ? `<div lang="en" class="rl-src rl-raw">${esc(p.t)}</div>` : '<div class="rl-r note">이 쪽은 PDF에서 글자를 읽을 수 없어 그림으로만 보여줍니다.</div>'}</div></div>`; }).join('');
+    + st.pages.map(p => { const id = `jp${p.p}`, o = ui.fold.has(id); return `<div class="rl-jp"><button type="button" class="rl-h" data-rlf="${id}" aria-expanded="${o}"><b>${esc(p.l)}</b><span class="note">${esc(jrev(p))} · 원본 ${p.p}쪽</span>${k?.pages.has(p.l) ? OLD : ''}<span class="rl-more">${o ? '접기' : '펼치기'}</span></button><div class="rl-fb"${o ? '' : ' hidden'}><div class="rl-im" data-jimg="${p.p}"></div>${p.t ? `<div lang="en" class="rl-src rl-raw"${k ? ' hidden data-alt' : ''}>${esc(p.t)}</div>` : '<div class="rl-r note">이 쪽은 PDF에서 글자를 읽을 수 없어 그림으로만 보여줍니다.</div>'}</div></div>`; }).join('');
   return fold(ui, 'jepp', `Jeppesen ${k ? '한글 번역' : '원문'} · ${st.name}`, [k ? `${st.ko.secs.length}개 주제` : '', `${k ? '원문 ' : ''}${st.pages.length}쪽`, old ? '다시 번역 필요' : '', late ? '개정 확인' : ''].filter(Boolean).join(' · '), body);
 }
 
@@ -104,7 +104,8 @@ export function renderRules(d, pair, ui, bar, nameOf = () => '', jd = null, er =
 export function bindRules(el, ui, hooks) {
   const pics = () => { for (const x of el.querySelectorAll('[data-jimg]')) { // 펼친 쪽의 그림만 읽는다
     if (x.closest('[hidden]') || x.dataset.on) continue; x.dataset.on = 1;
-    hooks.img(x.dataset.jimg).then(b => { if (b && /^[A-Za-z0-9+/=]+$/.test(b)) x.innerHTML = `<img alt="원본 ${x.dataset.jimg}쪽" src="data:image/png;base64,${b}">`; }).catch(e => { x.textContent = '쪽 그림을 읽지 못했습니다.'; console.warn('쪽 그림 읽기 실패', e); });
+    const alt = () => { const y = x.parentElement.querySelector('[data-alt]'); if (y) y.hidden = false; }; // 번역이 있으면 글자는 숨긴다. 그림이 없을 때만 보여준다
+    hooks.img(x.dataset.jimg).then(b => { if (!b || !/^[A-Za-z0-9+/=]+$/.test(b)) alt(); else x.innerHTML = `<img alt="원본 ${x.dataset.jimg}쪽" src="data:image/png;base64,${b}">`; }).catch(e => { x.textContent = '쪽 그림을 읽지 못했습니다.'; alt(); console.warn('쪽 그림 읽기 실패', e); });
   } };
   pics();
   el.onclick = e => {
