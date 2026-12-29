@@ -62,6 +62,36 @@ await step('화면 값: FUEL·INIT·SR·NOTAM 개수', async () => {
 await step('이륙시간을 넣으면 ETA가 바뀐다', async () => {
   const { c, g } = await open(); await g.fill('#tko', '0200'); await g.waitForFunction(() => /ETA\s*0900Z/.test(document.querySelector('#result').innerText)); await c.close();
 });
+await step('지도: 항공기 위치 (이륙·ATO·GPS 유실·백그라운드·권한 거부)', async () => {
+  const { c, g, errs } = await open();
+  await g.evaluate(() => { // 가짜 GPS와 빠르게 감는 시계
+    const D0 = Date.now.bind(Date), etd = Date.UTC(2030, 0, 15, 1, 0) - D0(); window.__sh = etd; Date.now = () => D0() + window.__sh;
+    window.__w = new Map(); let id = 0;
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { watchPosition: (a, b) => { __w.set(++id, [a, b]); return id; }, clearWatch: i => __w.delete(i) } });
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });
+    window.__fix = (la, lo, h = null) => { for (const [a] of [...__w.values()]) a({ coords: { latitude: la, longitude: lo, heading: h, accuracy: 10 }, timestamp: Date.now() }); };
+    window.__err = code => { for (const [, b] of [...__w.values()]) b({ code }); };
+  });
+  const src = () => g.innerText('#lvSrc'), is = async (t, m) => { await g.waitForFunction(x => document.querySelector('#lvSrc')?.textContent === x, t).catch(() => {}); assert.equal(await src(), t, m); }, watches = () => g.evaluate(() => __w.size);
+  await g.click('#tabs button[data-t="map"]'); await g.waitForSelector('.mp-svg'); await is('위치 없음'); assert.ok(!await g.isVisible('.lv-plane'));
+  await g.fill('#lvTko', '0100'); await is('OFP 추정', '이륙 입력'); assert.equal(await g.inputValue('#tko'), '0100'); assert.equal(await g.innerText('#lvWarn'), 'OFP 추정, 항법 사용 금지');
+  const p0 = await g.getAttribute('.lv-plane', 'transform'); await g.evaluate(() => { __sh += 90 * 60000; }); await g.waitForFunction(p => document.querySelector('.lv-plane').getAttribute('transform') !== p, p0); assert.match(await g.innerText('#lvInfo'), /→/);
+  await g.click('#lvAto'); await g.click('#lvPass'); if (/한 번 더/.test(await g.innerText('#lvMsg'))) await g.click('#lvPass'); assert.match(await g.innerText('#lvInfo'), /기준/); await g.click('#lvClr'); assert.doesNotMatch(await g.innerText('#lvInfo'), /기준/);
+  await g.click('#lvGps'); await is('GPS 대기 → OFP 추정'); await g.evaluate(() => __fix(20, 120, 45)); await is('GPS 활성'); assert.match(await g.getAttribute('.lv-plane', 'transform'), /rotate\(45\)/);
+  await g.evaluate(() => { __sh += 25000; }); await is('GPS 유실 → OFP 추정'); await g.evaluate(() => __fix(20, 120, 45)); await is('GPS 활성', '복귀');
+  await g.click('#tabs button[data-t="wx"]'); await g.waitForFunction(() => __w.size === 0); await g.click('#tabs button[data-t="map"]'); await g.waitForFunction(() => __w.size === 1); assert.equal(await watches(), 1);
+  await g.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); }); assert.equal(await watches(), 0, '백그라운드');
+  await g.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }); assert.equal(await watches(), 1, '복귀');
+  await g.evaluate(() => __err(1)); await is('OFP 추정', '권한 거부'); assert.equal(await watches(), 0); assert.match(await g.innerText('#lvMsg'), /거부/);
+  await g.evaluate(() => { __sh += 20 * 3600000; }); await g.waitForFunction(() => /도착 예정 시각/.test(document.querySelector('#lvInfo').innerText));
+  assert.deepEqual(errs, []); await c.close();
+});
+await step('이륙시간: 자정 전후는 ETD에 가까운 날짜로 읽는다', async () => {
+  const { c, g } = await open(); await g.fill('#tko', '2355'); await g.waitForFunction(() => /ETA\s*0655Z/.test(document.querySelector('#result').innerText));
+  await g.click('#tabs button[data-t="map"]'); await g.evaluate(() => { const D0 = Date.now.bind(Date), d = Date.UTC(2030, 0, 15, 2, 0) - D0(); Date.now = () => D0() + d; });
+  await g.waitForFunction(() => /→/.test(document.querySelector('#lvInfo').innerText)); // 하루 뒤로 읽으면 '이륙 전'이 된다
+  await c.close();
+});
 for (const [file, fn] of [['regcheck.js', 'renderRegCheck'], ['acft.js', 'renderAcft'], ['gate.js', 'gateBarHtml'], ['fuel-view.js', 'renderFuel'], ['interp.js', 'interpret'], ['wx.js', 'parseWx']]) {
   await step(`고장 격리: ${fn}`, async () => {
     const src = read(file), body = src.replace(new RegExp(`export ((?:async )?function|const) ${fn}\\b`), `export function ${fn}() { throw new Error('시험고장'); }\n$1 _x_${fn}`); assert.notEqual(body, src);

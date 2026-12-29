@@ -3,7 +3,7 @@
 // 모든 값은 업로드한 OFP마다 새로 만든다 (특정 편명·노선에 고정된 값 없음). 좌표가 없는 것은 그리지 않는다.
 import { AIRPORTS, interpGC, distNM, fmtZ } from './core.js';
 
-const unwrapTo = (lon, ref) => lon + 360 * Math.round((ref - lon) / 360); // ref 기준 ±180° 안으로 옮김 (날짜변경선 통과 항로용)
+export const unwrapTo = (lon, ref) => lon + 360 * Math.round((ref - lon) / 360); // ref 기준 ±180° 안으로 옮김 (날짜변경선 통과 항로용)
 
 export function buildMap(R) {
   const { ctx, notams, ofp } = R;

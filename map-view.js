@@ -4,6 +4,7 @@
 // - 확대 단계: 같은 레이어에 파일이 여러 개면 minK(화면 1° 당 픽셀 수) 이상일 때 더 정밀한 파일로 바꾼다
 // - 외부 서버 요청 없음. 모든 파일은 서비스워커 캐시에서 읽는다
 import { esc } from './interp.js';
+import { liveBar, bindLive, PLANE } from './live-view.js';
 
 const R2D = 180 / Math.PI, D2R = Math.PI / 180;
 const mercY = lat => { const p = Math.max(-85, Math.min(85, lat)) * D2R; return Math.log(Math.tan(Math.PI / 4 + p / 2)) * R2D; };
@@ -66,7 +67,9 @@ export function renderMap(M, ms) {
   const warn = M.warnings.map(w => `<div class="warn">${esc(w)}</div>`).join('');
   return `${warn}<div class="mp-wrap">
     <div class="mp-bar" id="mpStat">${Object.keys(STAT_KO).map(k => `<button type="button" class="mp-chip st-${k}${ms.show[k] ? ' on' : ''}" data-s="${k}">${STAT_KO[k]} <b>${cnt[k]}</b></button>`).join('')}<span class="mp-sp"></span><span id="mpLyr" class="mp-lyr"></span></div>
+    ${liveBar()}
     <div class="mp-box" id="mpBox">
+      <div class="lv-warn" id="lvWarn" hidden></div>
       <div class="mp-ctl"><button type="button" id="mpIn" aria-label="확대">＋</button><button type="button" id="mpOut" aria-label="축소">－</button><button type="button" id="mpFit" aria-label="항로 전체 보기" title="항로 전체 보기">⌖</button></div>
       <div class="mp-info" id="mpInfo"></div>
     </div>
@@ -87,9 +90,10 @@ export async function bindMap(root, M, ms, hooks) {
   const svg = S('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '항로와 NOTAM 지도' });
   svg.setAttribute('class', 'mp-svg');
   const sea = S('rect', { x: 0, y: 0, width: W, height: H, class: 'mp-sea' });
-  const vp = S('g'), gBase = S('g'), gGrat = S('g'), gFir = S('g'), gShp = S('g'), gRoute = S('g'), gPts = S('g'), gLbl = S('g');
-  for (const g of [gBase, gGrat, gFir, gLbl]) g.style.pointerEvents = 'none'; // 매 프레임 다시 만드는 층이 터치 대상이 되면, 손가락이 닿은 요소가 사라져 pointerup이 유실된다(iPad에서 먹통)
-  vp.append(gBase, gGrat, gFir, gShp, gRoute, gPts, gLbl);
+  const vp = S('g'), gBase = S('g'), gGrat = S('g'), gFir = S('g'), gShp = S('g'), gRoute = S('g'), gPts = S('g'), gLbl = S('g'), gPlane = S('g', { class: 'lv-plane' });
+  gPlane.append(S('circle', { r: 17, class: 'lv-halo' }), S('path', { d: PLANE })); gPlane.style.display = 'none';
+  for (const g of [gBase, gGrat, gFir, gLbl, gPlane]) g.style.pointerEvents = 'none'; // 매 프레임 다시 만드는 층이 터치 대상이 되면, 손가락이 닿은 요소가 사라져 pointerup이 유실된다(iPad에서 먹통)
+  vp.append(gBase, gGrat, gFir, gShp, gRoute, gPts, gLbl, gPlane);
   svg.append(sea, vp);
   box.insertBefore(svg, box.firstChild);
 
@@ -157,6 +161,15 @@ export async function bindMap(root, M, ms, hooks) {
   });
 
   /* 변환 · 격자 · 라벨 */
+  // 항공기: 2초마다 이 요소의 transform만 바꾼다. 방위를 모르면 화살 모양 대신 원만 보인다
+  let ac = null, live = null;
+  const drawPlane = () => {
+    gPlane.style.display = ac ? '' : 'none'; if (!ac) return;
+    const [x, y] = P(ac.lat, ac.lon);
+    gPlane.setAttribute('transform', `translate(${x} ${y}) scale(${1 / ms.k}) rotate(${ac.hdg ?? 0})`);
+    gPlane.setAttribute('class', `lv-plane ${ac.kind}${ac.hdg == null ? ' nohdg' : ''}`);
+  };
+  const etoOf = i => (live ? live.eto(i) : M.pts[i].eto);
   const applyT = () => vp.setAttribute('transform', `translate(${f3(ms.tx)} ${f3(ms.ty)}) scale(${ms.k})`);
   const niceStep = k => [0.5, 1, 2, 5, 10, 20, 30, 45].find(s => s * k >= 70) || 90;
   let pend = false;
@@ -209,7 +222,7 @@ export async function bindMap(root, M, ms, hooks) {
     svg.style.setProperty('--ik', 1 / k); // 선 굵기는 CSS에서 calc(var(--ik)*Npx) — 확대해도 화면 굵기가 같다
     for (const m of markers) m.el.setAttribute('r', m.r / k);
     for (const e of apEls) { const s = 11 / k; e.sq.setAttribute('x', e.x - s / 2); e.sq.setAttribute('y', e.y - s / 2); e.sq.setAttribute('width', s); e.sq.setAttribute('height', s); }
-    drawBase(); showCopies();
+    drawPlane(); drawBase(); showCopies();
     // 격자 + 가장자리 좌표
     gGrat.textContent = '';
     if (ms.layers.grat !== false) {
@@ -241,7 +254,7 @@ export async function bindMap(root, M, ms, hooks) {
       const e = ptEls[i]; if (e.p.bdry && k < 6) continue;
       if (/^\d/.test(e.p.name) && k < 7) continue; // 좌표 지점(40N70 등)은 확대했을 때만
       const ok = place(e.x, e.y, e.p.name, 'mp-lb', -6);
-      if (ok && showEto && e.p.eto != null) place(e.x, e.y, M.z(e.p.eto), 'mp-lb eto', 8);
+      const et = etoOf(i); if (ok && showEto && et != null) place(e.x, e.y, M.z(et), 'mp-lb eto', 8);
     }
     // 선택 표시, 상태 필터
     for (const [id, el] of shapeEls) { el.style.display = ms.show[el.dataset.st] ? '' : 'none'; el.classList.toggle('sel', ms.sel === id); }
@@ -298,7 +311,7 @@ export async function bindMap(root, M, ms, hooks) {
   };
   addEventListener('pointermove', onMove); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
   // 화면이 사라지면(탭 이동·다시 그리기) 전역 리스너 정리
-  const bye = new MutationObserver(() => { if (!document.contains(svg)) { removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp); bye.disconnect(); ro.disconnect(); } });
+  const bye = new MutationObserver(() => { if (!document.contains(svg)) { removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp); bye.disconnect(); ro.disconnect(); if (live) live.stop(); } });
   bye.observe(document.body, { childList: true, subtree: true });
 
   /* 탭: NOTAM·지점·공항 선택, 빈 곳은 좌표 표시, 빠르게 두 번 탭하면 확대 */
@@ -308,9 +321,10 @@ export async function bindMap(root, M, ms, hooks) {
     if (blank) { det.innerHTML = `<div class="note">지도 좌표 ${esc(ll(blank[0], blank[1]))}</div>`; return; }
     if (!id) { det.innerHTML = '<div class="note">NOTAM 도형·지점·공항을 누르면 내용이 여기에 열립니다. 두 번 빠르게 누르면 확대합니다.</div>'; return; }
     if (id.startsWith('W:')) {
-      const p = M.pts[+id.slice(2)]; if (!p) return;
+      const wi = +id.slice(2), p = M.pts[wi]; if (!p) return;
+      const et = etoOf(wi), at = live && live.atoOf ? live.atoOf(wi) : null;
       det.innerHTML = `<div class="mp-dh"><b>${esc(p.name)}</b> <span class="note">${p.bdry ? 'FIR 경계' : '경로 지점'}</span></div>
-        <div class="note">${esc(ll(p.lat, p.lon))}${p.fl != null ? ` · FL${String(p.fl).padStart(3, '0')}` : ''}${p.eto != null ? ` · ETO ${esc(M.z(p.eto))}` : ''}${p.fir ? ` · ${esc(p.fir)}` : ''}</div>`;
+        <div class="note">${esc(ll(p.lat, p.lon))}${p.fl != null ? ` · FL${String(p.fl).padStart(3, '0')}` : ''}${at != null ? ` · ATO ${esc(M.z(at))}` : et != null ? ` · ETO ${esc(M.z(et))}` : ''}${p.eto != null && et !== p.eto ? ` (보정 전 ${esc(M.z(p.eto))})` : ''}${p.fir ? ` · ${esc(p.fir)}` : ''}</div>${live && live.can && live.can(wi) ? `<button type="button" class="mp-open" data-ato="${wi}">이 지점 통과 시각 기록</button>` : ''}`;
     } else if (id.startsWith('A:')) {
       const a = M.airports.find(x => x.icao === id.slice(2)); if (!a) return;
       const ko = { DEP: '출발', DEST: '도착', ALTN: '교체' }[a.role];
@@ -330,7 +344,7 @@ export async function bindMap(root, M, ms, hooks) {
   });
   det.onclick = e => {
     const vb = e.target.closest('.mp-vw button'); if (vb) { hooks.setView(vb.dataset.v); showDetail(); return; }
-    if (e.target.closest('.mp-open')) { const b = e.target.closest('.mp-open'); if (b.dataset.ap) hooks.openAirport(); else hooks.openList(b.dataset.k); }
+    if (e.target.closest('.mp-open')) { const b = e.target.closest('.mp-open'); if (b.dataset.ato) live.pick(+b.dataset.ato); else if (b.dataset.ap) hooks.openAirport(); else hooks.openList(b.dataset.k); }
   };
 
   /* 화면 크기가 바뀌면(가로·세로 전환) 중심을 유지한 채 다시 맞춘다 */
@@ -342,4 +356,14 @@ export async function bindMap(root, M, ms, hooks) {
   });
   ro.observe(box);
   showDetail(); refresh();
+  if (hooks.live) {
+    const wn = root.querySelector('#lvWarn');
+    live = bindLive(root, M, hooks.live.state, hooks.live, {
+      place: p => { ac = p; wn.hidden = !p; if (p) wn.textContent = p.kind === 'gps' ? 'GPS 참고, 항법 사용 금지' : 'OFP 추정, 항법 사용 금지'; drawPlane(); },
+      center: p => { const [x, y] = P(p.lat, p.lon); ms.tx = W / 2 - x * ms.k; ms.ty = H / 2 - y * ms.k; schedule(); },
+      redraw: () => { schedule(); showDetail(); },
+      alive: () => document.contains(svg), seen: () => box.getClientRects().length > 0,
+    });
+    refresh();
+  }
 }
