@@ -330,30 +330,30 @@ function legHTML(g,li){
   return`<div class="leg"><div class="leghd"><b>${g.name?esc(g.name)+" · ":""}T/O ${clk(g.to,0)}Z → L/D ${clk(end,0)}Z</b><span>FT ${D(T)}</span><span>KST ${clk(g.to,9)} → ${clk(end,9)}</span></div>
   <div class="chart"><div class="axis"><span></span><div class="ticks">${ticks}</div></div><div class="ov">${ov}</div>${rws}${ld}${hs}<div class="wrow"><span>WOCL</span><div class="wtrack"></div></div></div></div>`;
 }
-/* OFP SUMMARY에서 받은 값. 새 OFP이거나 이륙시간이 바뀌었을 때만 넣고, 그 뒤 직접 고친 값은 지킨다. Quick Turn은 어느 구간인지 알 수 없어 고르게 한다 */
+/* 시차를 모르면(한국 도착편은 OFP에 출발지 시차가 없음) 이전 비행 값을 남기지 않고 비워 둔다. OFP SUMMARY에서 받은 값. 새 OFP이거나 이륙시간이 바뀌었을 때만 넣고, 그 뒤 직접 고친 값은 지킨다. Quick Turn은 어느 구간인지 알 수 없어 고르게 한다 */
 let OFP=null;
 const twoLeg=()=>S.mode==="q4"||S.mode==="q3";
 const ofpVal=()=>({to:OFP.to.slice(0,2)+":"+OFP.to.slice(2),ft:Math.floor(OFP.ft/60)+":"+String(OFP.ft%60).padStart(2,"0")});
 const legIs=n=>{const v=ofpVal();return hm(S["to"+n])===hm(v.to)&&hm(S["ft"+n])===hm(v.ft)};
-function putOfp(n){const v=ofpVal();S["to"+n]=v.to;S["ft"+n]=v.ft;if(OFP.off!=null)S.off=String(OFP.off/60);S.ofpKey=OFP.key;S.man=null;sync();render()}
-function autoOfp(){if(OFP&&!twoLeg()&&S.ofpKey!==OFP.key)putOfp(1)}
+function putOfp(n){const v=ofpVal();S["to"+n]=v.to;S["ft"+n]=v.ft;if(OFP.off!=null)S.off=String(OFP.off/60);else if(!twoLeg())S.off="";S.ofpKey=OFP.key;S.man=null;sync();render()}
+function autoOfp(){if(!OFP||twoLeg())return;if(S.ofpKey!==OFP.key)putOfp(1);else if(S.off===""&&OFP.off!=null){S.off=String(OFP.off/60);sync();render()}} /* 시차가 비어 있을 때 BRIEF에 출발지 시차를 넣으면 채운다 */
 function ofpBar(){
   const b=$("ofpbar");b.hidden=!OFP;if(!OFP)return;const v=ofpVal();
   const t=`<b>${esc(OFP.flight)} ${esc(OFP.route)}</b><span>${OFP.tko?"입력한 이륙시간":"OFP ETD"} ${v.to}Z · 비행 ${v.ft}</span>`;
-  b.innerHTML=t+(twoLeg()?[1,2].map(n=>`<button type="button" data-n="${n}" class="${legIs(n)?"on":""}">${n}구간에 넣기</button>`).join(""):legIs(1)?`<span class="hint" style="margin:0">이 값으로 계산했습니다. 아래에서 바꿀 수 있습니다.</span>`:`<button type="button" data-n="1">OFP 값으로 되돌리기</button>`);
+  b.innerHTML=t+(twoLeg()?[1,2].map(n=>`<button type="button" data-n="${n}" class="${legIs(n)?"on":""}">${n}구간에 넣기</button>`).join(""):legIs(1)?`<span class="hint" style="margin:0">이 값으로 계산했습니다. 아래에서 바꿀 수 있습니다.${S.off===""?"<br>출발지 시차가 OFP에 없습니다. 현지 시각을 보려면 현지 UTC±에 입력하세요.":""}</span>`:`<button type="button" data-n="1">OFP 값으로 되돌리기</button>`);
 }
 $("ofpbar").addEventListener("click",e=>{const b=e.target.closest("button");if(b&&OFP)putOfp(+b.dataset.n)});
 let last=null;
 function render(){
-  const R=compute();last=R;const off=parseFloat(S.off);const o=isFinite(off)?off:0;
+  const R=compute();last=R;const off=parseFloat(S.off),hasO=isFinite(off),o=hasO?off:0;
   $("legs").innerHTML=R.legs.map((g,i)=>legHTML(g,i)).join("")||`<div class="empty"><b>차트를 그릴 수 없습니다</b><p>${esc(R.W[0]||"입력값을 확인하세요.")}</p><button type="button" id="reset">입력값 초기화</button></div>`;
   $("manbar").innerHTML=R.manual?`<span class="mtag">수동 조정됨</span><button type="button" id="revert">패턴 값으로 되돌리기</button>`:(R.legs.length?`<span class="hint" style="margin:0">경계를 끌면 5분 단위로 조정되고, 각자의 총 휴식·근무가 유지되도록 다른 구간도 함께 바뀝니다.</span>`:"");
   $("warns").innerHTML=R.W.map(w=>`<p class="warn">${esc(w)}</p>`).join("");
   $("calc").innerHTML=R.calc.map(c=>`<p>${esc(c)}</p>`).join("");$("calc").style.display=R.calc.length?"":"none";
   let body="";const multi=R.legs.length>1;
   R.legs.forEach(g=>g.rows.forEach(r=>{let t=g.to,n=0;r.segs.forEach(sg=>{const st=t;t+=sg.m;if(sg.t!=="r")return;n++;
-    body+=`<tr><td>${esc((multi?g.name+" ":"")+r.name)}</td><td>${n}차${sg.tag?` <span class="tag">${sg.tag}</span>`:""}</td><td class="t">${D(sg.m)}</td><td class="t">${clk(st,0)}–${clk(t,0)}</td><td class="t">${clk(st,9)}–${clk(t,9)}</td><td class="t">${clk(st,o)}–${clk(t,o)}</td></tr>`})}));
-  $("tbl").innerHTML=`<thead><tr><th>조종사</th><th>휴식</th><th>시간</th><th>UTC</th><th>KST</th><th>현지 (UTC${o>=0?"+":""}${o})</th></tr></thead><tbody>${body||`<tr><td colspan="6">입력값을 확인하세요.</td></tr>`}</tbody>`;
+    body+=`<tr><td>${esc((multi?g.name+" ":"")+r.name)}</td><td>${n}차${sg.tag?` <span class="tag">${sg.tag}</span>`:""}</td><td class="t">${D(sg.m)}</td><td class="t">${clk(st,0)}–${clk(t,0)}</td><td class="t">${clk(st,9)}–${clk(t,9)}</td><td class="t">${hasO?`${clk(st,o)}–${clk(t,o)}`:"—"}</td></tr>`})}));
+  $("tbl").innerHTML=`<thead><tr><th>조종사</th><th>휴식</th><th>시간</th><th>UTC</th><th>KST</th><th>현지 (${hasO?`UTC${o>=0?"+":""}${o}`:"시차 미입력"})</th></tr></thead><tbody>${body||`<tr><td colspan="6">입력값을 확인하세요.</td></tr>`}</tbody>`;
   const m=S.mode,cur=m==="m4"?S.pat:m;
   $("cards").innerHTML=GUIDE.map(([k,t,md,d])=>`<div class="card${k===cur?" cur":""}"><b>${esc(t)}</b>${esc(d)}</div>`).join("");
   $("patWrap").style.display=m==="m4"?"":"none";$("p5Wrap").style.display=m==="m5"?"":"none";$("f3Wrap").style.display=(m==="m3"||m==="s3")?"":"none";

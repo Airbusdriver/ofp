@@ -48,11 +48,11 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공�
 - 구조: 도구마다 `addon/<id>/index.html`을 iframe으로 띄운다(CSS·코드가 서로 섞이지 않음). 한 번 연 iframe은 숨겨 두어 입력값을 유지. `tools/`는 데이터 제작 스크립트 폴더라서 쓰지 않는다
 - **도구 추가 방법:** ① `addon/<id>/index.html`(머리에 `../addon.js`, 색은 `:root[data-theme=dark|night]`, 외부 글꼴·외부 요청 없음) ② addons.js `ADDONS`에 한 줄, 첫 화면 카드는 drawHome ③ sw.js `ADDON_FILES` 추가 + `ADDONS_VER` 올리기 ④ addons.js를 고쳤으므로 `VERSION`·`APP_VERSION`도 올리기. 회사 자료가 든 도구는 BP 탭처럼 내용은 기기에서 불러온다
 - 주고받는 값(postMessage, 같은 주소끼리만): 앱 → 도구 `nf-theme`, `nf-ofp` {key, flight, route, to(HHMM), tko, ft(분), off(분|null)} / 도구 → 앱 `nf-ready`, `rest-plan`(첫 화면 미리보기)
-- 이륙시각은 입력한 이륙시간이 우선, 없으면 ETD(사용자 결정). 시차 off는 도착지(BRIEF 입력 → OFP `HRS UTC`), 한국 도착편은 BRIEF의 출발지 시차, 없으면 null(플래너의 기존 값을 그대로 둠)
+- 이륙시각은 입력한 이륙시간이 우선, 없으면 ETD(사용자 결정). 시차 off는 도착지(BRIEF 입력 → OFP `HRS UTC`), 한국 도착편은 BRIEF의 출발지 시차, 없으면 null — 플래너는 이전 비행의 시차를 남기지 않고 '시차 미입력'으로 비워 두며, BRIEF에 넣으면 채운다(Quick Turn은 기존 값 유지)
 - **교대 휴식 플래너**(원본 저장소 crew-rest e8e4dc2): 새 OFP이거나 이륙시간이 바뀌면 T/O·FT·현지 시차를 자동으로 넣고, 그 뒤 직접 고친 값은 지킨다('OFP 값으로 되돌리기'). Quick Turn(2구간)은 자동으로 넣지 않고 '1구간/2구간에 넣기'로 고른다. 저장 키 `crewrest.v1`
 - **편명 검색기**(원본 저장소 flight_No 2587243): 노선 자동 갱신 자료는 `../flight_No/data/live.json`을 내려받는다(저장 키 `ke-lookup-live-v1`, 추가 항목 `ke-lookup-custom-v1`). **flight_No 저장소는 게이트·노선 자료를 만드는 곳이라 지우거나 이름을 바꾸지 않는다**
 - **오프라인 저장:** 본체(`nf-v…`)와 도구(`nf-addons-…`) 캐시를 나눴다. 도구 파일을 받지 못해도 본체 업데이트는 진행되고, 다음에 온라인으로 열 때 채운다. activate는 `nf-`로 시작하는 캐시만 지운다(전에는 같은 주소의 다른 앱 캐시까지 지웠다. flight_No·OFPandWB·a350-callouts의 sw.js에는 같은 문제가 남아 있다)
-- 검증(축약 OFP PDF 2종, 헤드리스 Chrome 1180×820·820×1180): v1.36.0과 17개 탭 글자 비교 6조합 모두 동일. v1.36.0 → v1.37.0 업데이트 후 저장 자료·다른 앱 캐시 유지, 도구 파일 404여도 본체 업데이트, 서버를 끄고 OFP·두 도구 열림, 외부 요청·콘솔 오류 없음. 원본 OFP PDF와 iPad 실기(iframe 안 경계 끌기·숫자 키패드·인쇄)는 아직
+- 검증(축약 OFP PDF 2종, 헤드리스 Chrome 1180×820·820×1180): v1.36.0과 17개 탭 글자 비교 6조합 모두 동일. v1.36.0 → v1.37.0 업데이트 후 저장 자료·다른 앱 캐시 유지, 도구 파일 404여도 본체 업데이트, 서버를 끄고 OFP·두 도구 열림, 외부 요청·콘솔 오류 없음. 원본 PDF(KAL436 WIII→RKSI 28DEC26, 55쪽, HL8598)도 18개 탭의 글자·HTML·탭 숫자·차트 그림 2장·지도 픽셀이 v1.36.0과 동일(1180×820·820×1180, 계획·이륙 1600 입력). 지도 비교 때는 임의 id(`mpb-…`)를 빼고 비교한다. iPad 실기(iframe 안 경계 끌기·숫자 키패드·인쇄)는 아직
 
 ## FIR 칩 · 출발·도착·교체 칩 (v1.14.0 ~ v1.16.1)
 - **FIR 칩**(메인 정보줄 아래, 출발·도착·교체 탭 제외): FPL 18항 EET의 FIR + 패키지 `FIR:` 줄 첫 FIR(출발 FIR). 칩마다 FIR 진입시각과 NOTAM 개수 뱃지(관련+검토 = 경로·FIR 탭에 보이는 건수; 관련 있으면 초록, 검토만이면 노랑), 0건이면 흐리게
