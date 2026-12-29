@@ -249,15 +249,18 @@ export async function bindMap(root, M, ms, hooks) {
     // 지점 이름: 겹치면 숨김 (공항·양끝 우선, 그다음 경로 순서). 확대하면 ETO(Z)도 표시
     gLbl.textContent = '';
     const taken = [], fs = 11 / k, showEto = k >= 9;
-    const place = (x, y, text, cls, dy) => {
+    const place = (x, y, text, cls, dy, left) => {
       const sx = x * k + ms.tx, sy = y * k + ms.ty;
       if (sx < -40 || sx > W + 40 || sy < -20 || sy > H + 20) return false;
-      const w = text.length * 6.4 + 6, bx = [sx + 7, sy + dy - 11, sx + 7 + w, sy + dy + 3];
+      const w = text.length * 6.4 + 6, x0 = left ? sx - 7 - w : sx + 7, bx = [x0, sy + dy - 11, x0 + w, sy + dy + 3];
       if (taken.some(b => bx[0] < b[2] && bx[2] > b[0] && bx[1] < b[3] && bx[3] > b[1])) return false;
       taken.push(bx);
-      const t = S('text', { x: x + 7 / k, y: y + dy / k, 'font-size': fs, 'stroke-width': 3 / k, class: cls }); t.textContent = text; gLbl.appendChild(t); return true;
+      const t = S('text', { x: x + (left ? -7 : 7) / k, y: y + dy / k, 'text-anchor': left ? 'end' : 'start', 'font-size': fs, 'stroke-width': 3 / k, class: cls }); t.textContent = text; gLbl.appendChild(t); return true;
     };
-    for (const e of apEls) place(e.x, e.y, e.a.icao, 'mp-lb ap', -6);
+    // 공항 이름은 지점 이름보다 먼저, 겹치면 오른쪽 위 → 왼쪽 위 → 오른쪽 아래 → 왼쪽 아래 순으로 자리를 찾는다
+    const placeAp = (e, cls) => [[-6, 0], [-6, 1], [14, 0], [14, 1]].some(([dy, l]) => place(e.x, e.y, e.a.icao, cls, dy, l));
+    for (const e of apEls) placeAp(e, 'mp-lb ap');
+    if (ms.layers.alt !== false) for (const e of xEls) placeAp(e, 'mp-lb xap');
     const n = ptEls.length;
     const prio = ptEls.map((e, i) => i).sort((a, b) => (a === 0 || a === n - 1 ? -1 : 0) - (b === 0 || b === n - 1 ? -1 : 0) || (ptEls[a].p.bdry - ptEls[b].p.bdry) || a - b);
     for (const i of prio) {
@@ -266,7 +269,6 @@ export async function bindMap(root, M, ms, hooks) {
       const ok = place(e.x, e.y, e.p.name, 'mp-lb', -6);
       const et = etoOf(i); if (ok && showEto && et != null) place(e.x, e.y, M.z(et), 'mp-lb eto', 8);
     }
-    if (ms.layers.alt !== false) for (const e of xEls) place(e.x, e.y, e.a.icao, 'mp-lb xap', -6);
     // 선택 표시, 상태 필터
     for (const [id, el] of shapeEls) { el.style.display = ms.show[el.dataset.st] ? '' : 'none'; el.classList.toggle('sel', ms.sel === id); }
     for (const e of ptEls) e.g.classList.toggle('sel', ms.sel === e.g.dataset.sel);
