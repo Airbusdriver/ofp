@@ -1,3 +1,4 @@
+import { initPa } from './pa.js';
 import './rs-polyfill.js';
 import * as pdfjs from './pdf.min.mjs';
 import { extractLines, prepare, evaluate, fmtZ, DEFAULTS, CORE_VERSION, cleanLines, PKG_START_RE } from './core.js';
@@ -50,7 +51,7 @@ import { trStore } from './trfile.js';
 import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.51.0';
+const APP_VERSION = '1.52.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -170,6 +171,11 @@ const getBlk = (ofp, fu) => fu && fu.ok && blkMem && blkMem.k === blkKey(ofp, fu
 const setBlk = (ofp, fu, v) => { blkMem = v == null ? {} : { k: blkKey(ofp, fu), v }; store.set('nf.block', blkMem); };
 const tkoKey = ofp => `${ofp.flight || ''}|${ofp.date ?? ''}`;
 function validHHMM(v) { return /^\d{4}$/.test(v) && +v.slice(0, 2) < 24 && +v.slice(2) < 60; }
+// 도착 안내방송 알림: 이륙시간을 입력한 비행만. 이륙시간이 바뀌면 완료·수정 ETA를 새로 시작한다
+const pa = initPa(() => {
+  const R = state.R; if (!R || !validHHMM(state.tko || '') || R.ofp.date == null || !(R.ofp.flightMin > 0) || !Number.isFinite(R.ctx.eta)) return null;
+  return { k: `${tkoKey(R.ofp)}|${state.tko}`, eta: R.ctx.eta };
+}, store);
 function parseEtd(ofp) {
   const v = (state.tko || '').trim();
   if (!validHHMM(v) || ofp.date == null) return undefined;
@@ -352,6 +358,7 @@ function render() {
     <div class="flt sub">
       <span class="kv">ALTN <b>${esc(ofp.altn || '—')}</b></span>
       <span class="kv">CFP PLAN <b>${esc(ofp.cfpPlan || '—')}</b></span>
+      ${drawPart('도착방송 알림', () => pa.bar(), '')}
       ${ic ? `<span class="kv" title="${esc(SEOUL_INIT_CLIMB_SRC)}">INITIAL 상승 <b>FL${ic.fl}</b> <span class="note">${esc(ic.fix)}</span></span>` : ''}
     </div>
     <div class="route">${esc(ofp.item15 || '')}</div>
@@ -408,6 +415,7 @@ function render() {
     tko.onkeydown = e => { if (e.key === 'Enter') tko.blur(); };
     const clr = el.querySelector('#tkoClr'); if (clr) clr.onclick = () => apply('');
   }
+  bindPart('도착방송 알림', () => { pa.bind(el); pa.tick(); });
   if (isFuel && fuOk) bindPart('FUEL & LOAD', () => bindFuel(el.querySelector('#fuel'), fu, v => { setBlk(ofp, fu, v); const y = scrollY; render(); scrollTo(0, y); }));
   if (isWx) bindPart('ATIS', () => { paintAtis(); autoAtis(); });
   if (isRl) bindPart('AIP', () => bindRules(el.querySelector('#rules'), state.rl, rulesHooks));

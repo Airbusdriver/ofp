@@ -86,6 +86,23 @@ await step('지도: 항공기 위치 (이륙·ATO·GPS 유실·백그라운드·
   await g.evaluate(() => { __sh += 20 * 3600000; }); await g.waitForFunction(() => /도착 예정 시각/.test(document.querySelector('#lvInfo').innerText));
   assert.deepEqual(errs, []); await c.close();
 });
+await step('도착방송 알림: 40분 전 팝업, 다시 알림, 완료 유지, ETA 수정, 도구 화면·야간', async () => {
+  const { c, g, errs } = await open(), clock = (h, m) => g.evaluate(([h, m]) => { window.__D0 ??= Date.now.bind(Date); const d = Date.UTC(2030, 0, 15, h, m, 5) - __D0(); Date.now = () => __D0() + d; document.dispatchEvent(new Event('visibilitychange')); }, [h, m]);
+  const shown = () => g.isVisible('#paDlg');
+  await clock(8, 25); assert.ok(!await shown(), '이륙시간 없이 뜨면 안 된다'); assert.match(await g.innerText('#paBar'), /이륙시간 입력 필요/);
+  await g.fill('#tko', '0200'); await g.waitForFunction(() => /0820Z/.test(document.querySelector('#paBar').innerText)); assert.ok(await shown(), '늦게 열어도 뜬다'); assert.match(await g.innerText('#paDlg'), /35분 전 · ETA 0900Z[\s\S]*도착 안내방송/);
+  if (process.env.SHOTPA) { await g.screenshot({ path: `${process.env.SHOTPA}-1.png` }); await g.evaluate(() => document.documentElement.classList.add('night')); await g.setViewportSize({ width: 1180, height: 820 }); await g.screenshot({ path: `${process.env.SHOTPA}-2.png` }); }
+  await g.keyboard.press('Escape'); assert.ok(await shown(), 'Esc로 닫히지 않는다');
+  await g.click('#paSnooze'); assert.ok(!await shown()); await clock(8, 29); assert.ok(!await shown()); await clock(8, 31); assert.ok(await shown(), '5분 뒤');
+  await g.click('#paDone'); assert.ok(!await shown()); await clock(8, 40); assert.ok(!await shown()); assert.match(await g.innerText('#paBar'), /완료/);
+  await g.click('#paRe'); assert.ok(await shown()); await g.click('#paDone');
+  await g.click('#tkoClr'); await g.fill('#tko', '0201'); await g.waitForSelector('#paDlg[open]'); await g.click('#paSnooze'); // 이륙시간이 바뀌면 새로 시작
+  await clock(8, 19); await g.fill('#paEta', '0930'); assert.match(await g.innerText('#paBar'), /0850Z/); assert.match(await g.innerText('#result'), /ETA\s*0901Z/, '다른 화면의 ETA는 그대로'); await clock(8, 49); assert.ok(!await shown());
+  await g.click('#viewSeg [data-view=addons]'); await clock(8, 51); assert.ok(await shown(), '도구 화면 위'); await clock(9, 31); assert.ok(!await shown(), '도착 뒤에는 닫는다');
+  await g.click('#viewSeg [data-view=ofp]'); assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#paEta'); assert.equal(await g.inputValue('#paEta'), '0930', '다시 열어도 유지');
+  assert.deepEqual(errs, []); await c.close();
+});
 await step('이륙시간: 자정 전후는 ETD에 가까운 날짜로 읽는다', async () => {
   const { c, g } = await open(); await g.fill('#tko', '2355'); await g.waitForFunction(() => /ETA\s*0655Z/.test(document.querySelector('#result').innerText));
   await g.click('#tabs button[data-t="map"]'); await g.evaluate(() => { const D0 = Date.now.bind(Date), d = Date.UTC(2030, 0, 15, 2, 0) - D0(); Date.now = () => D0() + d; });
