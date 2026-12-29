@@ -17,11 +17,12 @@ export const BASE = {
   RJFF: A('시동', 15, null, 'DCL', 5, 'AD 2.20 1.2', '2026-12-24', 'West apron은 RCD를 보내기 전에 음성으로 활주로를 요청'),
   RJBB: A('시동', 5, null, '음성', null, 'AD 2.20 1.2', '2026-12-24', 'AIP AD 2에 DCL 시점 없음'),
   VHHH: A('EOBT', 40, null, 'PDC', 5, 'AD 2.22 1', '2026-12-24'),
-  VTBS: A('TSAT', 20, null, 'DCL', null, 'AD 2.20', '2026-10-29'),
+  VTBS: A('TSAT', 20, null, 'DCL', null, 'AD 2 VTBS 11.3.1', '2026-10-29'),
   LEMD: A('TOBT', 30, null, 'DCL', null, 'AD 2 항목 20', '2026-12-24'),
   LEBL: A('TOBT', 30, 5, 'DCL', null, 'AD 2 항목 20', '2026-11-26'),
   ZSPD: N('AIP에 DCL 제공만 있고 요청 시점은 없음'),
   RCTP: N('현행 AIP 확인 전 (2024년판은 음성, 시동 5분 전)'),
+  NZAA: N('현행 AIP 확인 전 (찾은 자료는 음성, 시동 전 최대 15분)'),
   LIRF: N('현행 AIP 확인 전 (예전 자료는 DCL, EOBT 25분 전)'),
 };
 

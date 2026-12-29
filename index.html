@@ -189,7 +189,7 @@ html.night #paDlg{border:2px solid var(--muted)}
 .pa-bar{display:inline-flex;align-items:center;gap:4px 14px;flex-wrap:wrap}.pa-bar>span{white-space:nowrap}
 .clr-src summary{cursor:pointer;min-height:32px;display:inline-flex;align-items:center;text-decoration:underline}.clr-src[open]{flex-basis:100%}.clr-src span{display:block;white-space:normal;line-height:1.5}
 #clrMin{width:52px}
-.pa-plan{margin:-12px 0 22px;font-size:16px;color:var(--rev)}
+.pa-plan{white-space:pre-line;line-height:1.5;margin:-12px 0 22px;font-size:16px;color:var(--rev)}
 .pa-btn{display:grid;grid-template-columns:1fr 1.7fr;gap:14px}.pa-btn button{min-height:68px;border-radius:14px;font-size:20px;font-weight:600}
 html.night .pa-btn .primary{color:#000}
 .frm{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center}
@@ -723,7 +723,7 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
 </dialog>
 
 <dialog id="paDlg" aria-labelledby="paTitle">
-  <div class="pa-top"><span class="pa-k">PA 알림</span><span id="paInfo"></span></div>
+  <div class="pa-top"><span class="pa-k" id="paKind">PA 알림</span><span id="paInfo"></span></div>
   <h2 id="paTitle" tabindex="-1" autofocus></h2>
   <p id="paPlan" class="pa-plan" hidden>이륙시간을 입력하지 않아 계획 ETD로 계산했습니다</p>
   <div class="pa-btn"><button type="button" id="paSnooze">5분 뒤 다시</button><button type="button" id="paDone" class="primary">방송 완료</button></div>

@@ -60,11 +60,11 @@ export function initPa(get, clr, store) {
   function tick() {
     const now = Date.now(), x = curC(), due = x && x.t && paDue(x.t.at, x.t.end, cs.c, now);
     if (x) { const at = $('pa-c'), re = $('paRe-c'), src = $('clrSrc'); if (at) at.textContent = textC(x); if (re) re.hidden = !cs.c.done; if (src) src.textContent = clrSrc(x.r, now); }
-    $('paDone').textContent = due ? '요청 완료' : '방송 완료';
+    $('paKind').textContent = due ? 'ATC 알림' : 'PA 알림'; $('paDone').textContent = due ? '요청 완료' : '방송 완료';
     if (due) {
       now1 = 'c'; if ($('paTitle').textContent !== CLR.title) $('paTitle').textContent = CLR.title;
       $('paInfo').innerHTML = `${esc(x.icao)} ${x.t.est ? 'ETD' : esc(x.r.ref)} <b>${hhmm(x.t.base)}Z</b> · 요청 <b>${hhmm(x.t.at)}${x.t.to == null ? 'Z부터' : `–${hhmm(x.t.to)}Z`}</b>`;
-      $('paPlan').hidden = false; $('paPlan').textContent = `${x.t.est && !x.r.own ? `${x.r.ref} 시각을 입력하지 않아 OFP ETD로 계산했습니다. ` : ''}${clrSrc(x.r, now)}`;
+      $('paPlan').hidden = false; $('paPlan').textContent = `${x.t.est && !x.r.own ? `${x.r.ref} 시각을 입력하지 않아 OFP ETD로 계산했습니다\n` : ''}${clrSrc(x.r, now)}`;
       if (!dlg.open) dlg.showModal();
       return;
     }
