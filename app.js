@@ -1,4 +1,5 @@
 import { initPa, findTod } from './pa.js';
+import { syncClr } from './clr.js';
 import './rs-polyfill.js';
 import * as pdfjs from './pdf.min.mjs';
 import { extractLines, prepare, evaluate, fmtZ, DEFAULTS, CORE_VERSION, cleanLines, PKG_START_RE } from './core.js';
@@ -175,7 +176,11 @@ function validHHMM(v) { return /^\d{4}$/.test(v) && +v.slice(0, 2) < 24 && +v.sl
 const pa = initPa(() => {
   const R = state.R; if (!R || R.ofp.date == null || R.ctx.etd == null || !(R.ofp.flightMin > 0) || !Number.isFinite(R.ctx.eta)) return null;
   const set = validHHMM(state.tko || ''); return { k: `${tkoKey(R.ofp)}|${set ? state.tko : ''}`, plan: !set, eta: R.ctx.eta, etd: R.ctx.etd, tod: findTod(R.ctx.pts) };
+}, () => { // clearance 요청: 이륙시간을 넣기 전까지만. 기준은 OFP 계획 ETD
+  const o = state.R && state.R.ofp; return !o || !o.dep || o.date == null || !Number.isFinite(o.etd) || validHHMM(state.tko || '') ? null : { k: tkoKey(o), icao: o.dep, etd: o.etd };
 }, store);
+const autoClr = () => { if (navigator.onLine !== false) syncClr(store).then(d => { if (d) pa.tick(); }); }; // 공항별 요청 시점 최신 자료
+autoClr(); addEventListener('online', autoClr);
 function parseEtd(ofp) {
   const v = (state.tko || '').trim();
   if (!validHHMM(v) || ofp.date == null) return undefined;
@@ -415,7 +420,7 @@ function render() {
     tko.onkeydown = e => { if (e.key === 'Enter') tko.blur(); };
     const clr = el.querySelector('#tkoClr'); if (clr) clr.onclick = () => apply('');
   }
-  bindPart('PA 알림', () => { pa.bind(el); pa.tick(); });
+  bindPart('PA 알림', () => { pa.bind(el, () => { const y = scrollY; render(); scrollTo(0, y); }); pa.tick(); });
   if (isFuel && fuOk) bindPart('FUEL & LOAD', () => bindFuel(el.querySelector('#fuel'), fu, v => { setBlk(ofp, fu, v); const y = scrollY; render(); scrollTo(0, y); }));
   if (isWx) bindPart('ATIS', () => { paintAtis(); autoAtis(); });
   if (isRl) bindPart('AIP', () => bindRules(el.querySelector('#rules'), state.rl, rulesHooks));
