@@ -45,7 +45,7 @@ import { trStore } from './trfile.js';
 import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.44.0';
+const APP_VERSION = '1.45.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -299,7 +299,7 @@ function render() {
   if (isAm && !state.am) state.am = { icao: apList[0]?.icao, exc: false, sel: null, v: {} };
   if (isMap) { // 지도 탭: 모델은 판정이 바뀔 때(이륙시간 입력 등)만 다시 만들고, 확대·이동 상태는 탭을 오가도 유지
     if (!state.map) { const sv = store.get('nf.map', {}); state.map = { k: null, tx: 0, ty: 0, show: { rel: true, rev: true, exc: false, ...(sv.show || {}) }, layers: sv.layers || {}, sel: null }; }
-    if (state.mapR !== state.R) { try { state.mapM = buildMap(state.R); } catch (e) { console.error(e); state.mapM = null; } state.mapR = state.R; }
+    if (state.mapR !== state.R) { try { const ed0 = state.ed; state.mapM = buildMap(state.R, { edto: ed0 && ed0.isEdto ? [...new Set([...(ed0.list || []), ...(ed0.suit || []).map(x => x.icao), ...(ed0.ralt || [])])] : [] }); } catch (e) { console.error(e); state.mapM = null; } state.mapR = state.R; }
   }
   const fir = Object.entries(ctx.firWin).filter(([k]) => (ofp.eet || []).some(e => e.fir === k) || k === (ofp.pkgFirs || [])[0])
     .sort((a, b) => a[1][0][0] - b[1][0][0]);
@@ -513,7 +513,7 @@ function mapHooks() {
     save: ms => store.set('nf.map', { show: ms.show, layers: ms.layers }), // 칩(상태·레이어)만 저장. 확대·이동은 저장하지 않음
     detail: mapDetail,
     openList: key => { const n = state.R.notams.find(x => x.key === key); if (!n) return; state.q = n.id; state.tab = 'all'; render(); document.querySelector('#list')?.scrollIntoView({ block: 'start' }); },
-    openAirport: () => { state.tab = 'airport'; render(); },
+    openAirport: tab => { state.tab = tab || 'airport'; render(); },
     setView: v => { state.view = v; store.set('nf.view', v); },
     live: drawPart('항공기 위치', liveHooks, null),
   };

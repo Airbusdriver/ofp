@@ -147,6 +147,12 @@ test('지도: 도형과 공항 위치', () => {
   const m = buildMap(R); assert.ok(m.shapes.some(s => JSON.stringify(s).includes('A9006/30')));
   deep(m.airports.map(a => a.icao).filter(x => ['RKSI', 'WIII', 'WSSS'].includes(x)).sort(), ['RKSI', 'WIII', 'WSSS']);
   const h = buildMap(parse(DEMO.replaceAll('WSSS', 'PHNL'))); assert.ok(h.airports.some(a => a.icao === 'PHNL' && Math.abs(a.lat - 21.32) < .01 && Math.abs((a.lon + 360) % 360 - 202.07) < .01), '호놀룰루 좌표');
+  // REFILE·ERA·EDTO 교체 공항 (v1.45.0): 출발 공항과 겹치면 역할만 덧붙이고, 좌표표에 없는 코드는 그리지 않고 경고
+  const x = buildMap(R, { edto: ['RCKH', 'ZZZZ'] });
+  deep(x.extra.map(a => [a.icao, a.roles]), [['RCTP', ['REFILE', 'ERA']], ['RCKH', ['REFILE', 'EDTO 교체']]]);
+  deep(x.airports.find(a => a.icao === 'RKSI').also, ['ERA']);
+  assert.ok(x.warnings.some(w => w.includes('ZZZZ')), '좌표 모르는 공항 경고');
+  assert.ok(Math.abs(x.extra.find(a => a.icao === 'RCKH').lat - 22.57) < .05, 'RCKH 좌표(확장표)');
 });
 
 test('기체 차이: 표에 있는 기번과 없는 기번', () => {
