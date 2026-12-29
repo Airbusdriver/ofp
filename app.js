@@ -45,7 +45,7 @@ import { trStore } from './trfile.js';
 import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.43.0';
+const APP_VERSION = '1.44.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -169,7 +169,7 @@ function parseEtd(ofp) {
   const v = (state.tko || '').trim();
   if (!validHHMM(v) || ofp.date == null) return undefined;
   let t = ofp.date + (+v.slice(0, 2)) * 3600000 + (+v.slice(2)) * 60000;
-  if (ofp.etd != null && t < ofp.etd - 12 * 3600000) t += 86400000;
+  if (ofp.etd != null) { if (t < ofp.etd - 12 * 3600000) t += 86400000; else if (t > ofp.etd + 12 * 3600000) t -= 86400000; } // 자정 전후: ETD에 가까운 날짜로 (0010Z 계획을 2355Z에 이륙한 경우 포함)
   return t;
 }
 // 한 부분의 오류가 화면 전체를 막지 않게 한다. 실패는 숨기지 않고 화면에 적는다
@@ -497,6 +497,17 @@ const bpHooks = {
 };
 
 /* ---------- 지도 탭 연결 ---------- */
+// 항공기 위치 상태: 같은 OFP(편명·날짜·항로·비행시간)에서만 유지한다. GPS 좌표는 저장하지 않는다
+const liveKey = R => [tkoKey(R.ofp), R.ofp.dep, R.ofp.dest, R.ofp.flightMin, R.ctx.pts.length, R.ctx.pts.map(p => p.name).join(' ')].join('|');
+function liveHooks() {
+  const { ofp, ctx } = state.R, k = liveKey(state.R), set = validHHMM(state.tko || '');
+  if (!state.live || state.live.k !== k) { const s = store.get('nf.live', {}) || {}, same = s.k === k; state.live = { k, ato: same && s.ato && Number.isFinite(s.ato.t) ? s.ato : null, gps: !!(same && s.gps), tkoAt: same ? s.tkoAt ?? null : null, fix: null, open: false }; }
+  const lv = state.live, save = () => store.set('nf.live', { k, ato: lv.ato, gps: lv.gps, tkoAt: lv.tkoAt });
+  // '지금 이륙'은 초까지 기억한다. 이륙 칸의 분과 다르면(직접 고쳤으면) 칸의 값을 쓴다
+  const exact = set && lv.tkoAt != null && Math.floor(lv.tkoAt / 60000) === Math.floor(ctx.etd / 60000);
+  return { state: lv, save, plan: ofp.etd ?? ctx.etd, tkoText: set ? state.tko : '', takeoff: set && ofp.date != null ? (exact ? lv.tkoAt : ctx.etd) : null,
+    setTko: (v, at) => { lv.tkoAt = at; save(); state.tko = v; store.set('nf.tko', { k: tkoKey(ofp), v }); const y = scrollY; analyzeAndRender(); scrollTo(0, y); } };
+}
 function mapHooks() {
   return {
     save: ms => store.set('nf.map', { show: ms.show, layers: ms.layers }), // 칩(상태·레이어)만 저장. 확대·이동은 저장하지 않음
@@ -504,6 +515,7 @@ function mapHooks() {
     openList: key => { const n = state.R.notams.find(x => x.key === key); if (!n) return; state.q = n.id; state.tab = 'all'; render(); document.querySelector('#list')?.scrollIntoView({ block: 'start' }); },
     openAirport: () => { state.tab = 'airport'; render(); },
     setView: v => { state.view = v; store.set('nf.view', v); },
+    live: drawPart('항공기 위치', liveHooks, null),
   };
 }
 function airHooks() {
