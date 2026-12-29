@@ -63,18 +63,21 @@ function cdlDetail(m, d, reg) {
   });
 }
 
-// 매뉴얼 개정: MEL·CDL 각각의 REV 번호와 날짜
-const revs = b => `<div class="panel md-rev">${['mel', 'cdl'].map(k => `<div><span>A350 ${k.toUpperCase()}</span><b>${b[k] ? esc(label(b[k])) : '불러온 데이터 없음'}</b></div>`).join('')}<p class="note">이 기기에 저장된 데이터의 개정입니다. 현재 유효한 개정판과 같은지 확인하세요.</p></div>`;
+// 참조한 매뉴얼 버전: MEL·CDL 각각의 REV 번호와 날짜. 데이터가 없거나 NIL이어도 항상 탭 맨 위에 보인다
+const revs = b => {
+  const no = ['mel', 'cdl'].filter(k => !b[k]).map(k => k.toUpperCase()).join('·');
+  return `<div class="panel md-rev"><div class="orig-lbl">참조한 MEL · CDL 버전</div>${['mel', 'cdl'].map(k => `<div><span>A350 ${k.toUpperCase()}</span><b>${b[k] ? esc(label(b[k])) : '이 기기에 불러온 데이터 없음'}</b></div>`).join('')}
+    <p class="note">${no === 'MEL·CDL' ? '' : '이 기기에 저장된 데이터의 버전입니다. 현재 유효한 개정판과 같은지 확인하세요.'}${no ? ` ${no} 버전은 데이터 파일을 불러오면 표시됩니다.` : ''}</p>${no ? `<button type="button" class="mel-import noprint">${no} 데이터 불러오기</button>` : ''}</div>`;
+};
 
 /** b: 불러온 MEL·CDL 데이터 {mel, cdl}(없으면 null), reg: OFP 등록부호 */
 export function renderMel(m, b = { mel: null, cdl: null }, reg = m && m.reg) {
-  if (!m || !m.ok) return (m?.warnings || ['MEL / CDL ITEMS를 찾지 못했습니다.']).map(w => `<div class="warn">${esc(w)}</div>`).join('');
+  if (!m || !m.ok) return revs(b) + (m?.warnings || ['MEL / CDL ITEMS를 찾지 못했습니다.']).map(w => `<div class="warn">${esc(w)}</div>`).join('');
   const n = m.items.length, tr = m.items.filter(i => i.trunc).length;
-  let h = m.warnings.map(w => `<div class="warn">${esc(w)}</div>`).join('');
+  let h = revs(b) + m.warnings.map(w => `<div class="warn">${esc(w)}</div>`).join('');
   const sum = n ? [m.counts.MEL && `MEL ${m.counts.MEL}`, m.counts.CDL && `CDL ${m.counts.CDL}`, m.items.length - m.counts.MEL - m.counts.CDL && `기타 ${m.items.length - m.counts.MEL - m.counts.CDL}`].filter(Boolean).join(' · ') : 'MEL / CDL 항목 없음 (NIL)';
   h += `<div class="rc-sum ${n ? 'chk' : 'ok'}">${sum}
     <span class="note">${esc(m.reg || '')}${m.reg ? ' · ' : ''}DISPATCH RELEASE INFORMATION 기준</span></div>`;
-  if (b.mel || b.cdl) h += revs(b);
 
   if (n) {
     h += `<div class="panel"><table class="rc-t mel-t"><thead><tr><th>구분</th><th>항목 번호</th><th>내용 (OFP 원문)</th><th>ATA</th></tr></thead><tbody>`;
