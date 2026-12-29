@@ -57,7 +57,7 @@ details[open] summary::after{content:"－"}
 
 <div class="card">
   <div class="row">
-    <input id="pfx" class="pfx" value="KE" maxlength="2" autocapitalize="characters" autocomplete="off" aria-label="항공사 코드">
+    <input id="pfx" class="pfx" value="KE" maxlength="2" placeholder="전체" autocapitalize="characters" autocomplete="off" aria-label="항공사 코드">
     <input id="num" class="num" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="편명" autocomplete="off" aria-label="편명 숫자">
   </div>
   <div id="out"></div>
@@ -113,6 +113,7 @@ var custom = load();   // [{f:"KE411", r:"ICN–AKL"}]
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function pretty(r){return r.split("–").join(" → ");}
 function normPfx(s){s=(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");return s.length===2?s:"KE";}
+function airline(f){return (LIVE.airlines||{})[f.slice(0,2)]||"";}
 function normNum(s){var d=(s||"").replace(/\D/g,"");if(!d)return "";var n=parseInt(d,10);return n>0?String(n):"";}
 function normRoute(s){var m=(s||"").toUpperCase().match(/[A-Z]{3}/g);return (m&&m.length>=2)?m.join("–"):"";}
 function fkey(p,n){return p+n;}
@@ -125,7 +126,7 @@ function rebuild(){
   (LIVE.flights||[]).forEach(function(x){
     if(seen[x.f+"|"+x.r])return;   // 내장 데이터와 같으면 중복 표시 안 함
     seen[x.f+"|"+x.r]=1;
-    (index[x.f]=index[x.f]||[]).push({r:x.r,mine:false,live:true,seen:x.last||"",cargo:!!x.cargo});
+    (index[x.f]=index[x.f]||[]).push({r:x.r,mine:false,live:true,seen:x.last||"",to:x.to||"",cargo:!!x.cargo});
   });
   custom.forEach(function(x,i){(index[x.f]=index[x.f]||[]).push({r:x.r,mine:true,i:i});});
 }
@@ -133,7 +134,8 @@ function rebuild(){
 function resultRow(f,item,big){
   var d=el("div","res"+(big?" big":""));
   var left=el("div");
-  var fl=el("div","fl",f.slice(0,2)+" "+f.slice(2));
+  var nm=f.slice(0,2)==="KE"?"":airline(f);
+  var fl=el("div","fl",f.slice(0,2)+" "+f.slice(2)+(nm?" · "+nm:""));
   if(item.mine)fl.appendChild(el("span","tag","추가"));
   if(item.m||item.cargo)fl.appendChild(el("span","tag cg","화물"));
   if(item.live)fl.appendChild(el("span","tag lv","자동"));
@@ -145,7 +147,7 @@ function resultRow(f,item,big){
     left.appendChild(el("div","meta",parts.join(" · ")));
     if(mm.n)left.appendChild(el("div","meta","비고: "+mm.n));
   }
-  if(item.live)left.appendChild(el("div","meta","현황판에서 확인"+(item.seen?" · 마지막 "+item.seen:"")));
+  if(item.live)left.appendChild(el("div","meta",item.to?"국내 공항 운항 스케줄 · "+item.to+"까지":"현황판에서 확인"+(item.seen?" · 마지막 "+item.seen:"")));
   d.appendChild(left);
   if(item.mine){
     var b=el("button","del","삭제");
@@ -157,9 +159,17 @@ function resultRow(f,item,big){
 
 function render(){
   var out=$("out");out.textContent="";
-  var p=normPfx($("pfx").value), raw=$("num").value.replace(/\D/g,""), n=normNum(raw);
-  if(!raw){out.appendChild(el("div","hint","편명 숫자를 입력하세요 (기본 KE)"));return;}
-  var key=fkey(p,n), exact=index[key]||[];
+  var p=$("pfx").value.toUpperCase().replace(/[^A-Z0-9]/g,""), raw=$("num").value.replace(/\D/g,""), n=normNum(raw);
+  if(!raw){out.appendChild(el("div","hint","편명 숫자를 입력하세요 (기본 KE, 항공사 칸을 비우면 전체 검색)"));return;}
+  // 항공사 칸이 두 글자면 그 항공사, 비었거나 한 글자면 그 글자로 시작하는 모든 항공사
+  var one=p.length===2, key=one?fkey(p,n):"", exact=index[key]||[];
+  var same=n?Object.keys(index).filter(function(k){return k!==key&&k.slice(2)===n;}).sort():[];
+  if(!one){
+    same=same.filter(function(k){return k.indexOf(p)===0;});
+    if(!same.length)out.appendChild(el("div","hint",(p?p+"로 시작하는 항공사":"전체 항공사")+"에 "+raw+"편이 없습니다"));
+    same.forEach(function(k){index[k].forEach(function(it){out.appendChild(resultRow(k,it,true));});});
+    return;
+  }
   if(exact.length){
     exact.forEach(function(it){out.appendChild(resultRow(key,it,true));});
   }else{
@@ -170,9 +180,14 @@ function render(){
     };
     out.appendChild(b);
   }
+  // 다른 항공사의 같은 편명 숫자
+  if(same.length){
+    out.appendChild(el("div","sec","다른 항공사 "+n+"편 ("+same.length+")"));
+    same.forEach(function(k){index[k].forEach(function(it){out.appendChild(resultRow(k,it,false));});});
+  }
   // 비슷한 편명 (앞자리 일치)
   var sims=Object.keys(index).filter(function(k){return k!==key&&k.indexOf(p)===0&&k.slice(2).indexOf(raw.replace(/^0+/,""))===0;});
-  sims.sort(function(a,b){return (+a.slice(2))-(+b.slice(2));});
+  sims.sort(function(a,b){return parseInt(a.slice(2),10)-parseInt(b.slice(2),10)||(a<b?-1:1);});
   if(sims.length&&raw.replace(/^0+/,"")){
     out.appendChild(el("div","sec","비슷한 편명 ("+Math.min(sims.length,12)+"/"+sims.length+")"));
     sims.slice(0,12).forEach(function(k){index[k].forEach(function(it){out.appendChild(resultRow(k,it,false));});});
@@ -188,7 +203,7 @@ function renderMine(){
 
 function foot(){
   var nc=BASE.filter(function(x){return x[2];}).length;
-  $("foot").textContent="내장 "+BASE.length+"편(화물 "+nc+") · 추가 "+custom.length+"편"+(LIVE.generated?" · 인천 노선 자동 갱신(인천국제공항공사) "+LIVE.generated.slice(0,10)+"("+(LIVE.flights||[]).length+"편)":"")+" · 여객: AeroLOPA/OAG 2026-12-01~2027-03-31 · 화물: 2026년 12월 SKD 일부(화물 노선은 원본 표기 그대로, 구간 방향 미확정)";
+  $("foot").textContent="내장 "+BASE.length+"편(화물 "+nc+") · 추가 "+custom.length+"편"+(LIVE.generated?" · 인천·국내 공항 전 항공사 자동 갱신(인천국제공항공사·한국공항공사) "+LIVE.generated.slice(0,10)+"("+(LIVE.flights||[]).length+"편)":"")+" · 여객: AeroLOPA/OAG 2026-12-01~2027-03-31 · 화물: 2026년 12월 SKD 일부(화물 노선은 원본 표기 그대로, 구간 방향 미확정)";
 }
 
 function refresh(){rebuild();render();renderMine();foot();}
@@ -218,7 +233,11 @@ function addEntry(){
 }
 
 $("num").addEventListener("input",render);
-$("pfx").addEventListener("input",render);
+$("pfx").addEventListener("input",function(){
+  render();
+  if(this.value.replace(/[^A-Za-z0-9]/g,"").length===2){$("num").focus();$("num").select();}   // 두 글자를 넣으면 편명 칸으로
+});
+$("pfx").addEventListener("focus",function(){var t=this;setTimeout(function(){t.select();},0);});   // 누르면 전체 선택 — 바로 덮어쓰기
 $("addbtn").addEventListener("click",addEntry);
 $("aroute").addEventListener("keydown",function(e){if(e.key==="Enter")addEntry();});
 $("anum").addEventListener("keydown",function(e){if(e.key==="Enter")$("aroute").focus();});
