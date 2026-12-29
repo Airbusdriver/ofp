@@ -27,3 +27,11 @@ test('광고 차단에 걸리는 이름(ad-, ads, banner)을 쓰지 않는다', 
     .flatMap(f => [...read(f).matchAll(/(?:class|id)="([^"$]+)"/g)].flatMap(m => m[1].split(/\s+/)).filter(c => /^(ads?|banner)(-|$)/i.test(c)).map(c => `${f}: ${c}`));
   assert.deepEqual(bad, []);
 });
+
+test('지도 탭은 OFP 줄의 항로 대조 바로 오른쪽에 있다 (NOTAM 줄에 없음)', () => {
+  const app = read('app.js');
+  const tabs = [...app.match(/const TABS = \[([\s\S]*?)\n\];/)[1].matchAll(/\['(\w+)',/g)].map(m => m[1]);
+  assert.equal(tabs[tabs.indexOf('rte') + 1], 'map');
+  const notamTabs = app.match(/const NOTAM_TABS = \[([^\]]*)\]/)[1];
+  assert.ok(!/'map'/.test(notamTabs) && /'apmap'/.test(notamTabs), '공항 지도는 NOTAM 줄에 둔다');
+});
