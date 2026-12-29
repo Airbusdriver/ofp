@@ -19,6 +19,7 @@ import { acftInfo } from '../acft.js';
 import { parseSecy, levelFor } from '../secy.js';
 import { buildMap } from '../map.js';
 import { pickGate } from '../gate.js';
+import { atisAirports, cleanRows, pickAtis, mergeRows, atisHtml } from '../atis.js';
 
 const R = parse(DEMO), { ofp, T } = R, eq = assert.equal, deep = assert.deepEqual;
 const status = r => Object.fromEntries(r.notams.map(n => [n.id, n.a.status]));
@@ -166,3 +167,15 @@ test('게이트: 직접 입력 우선, 자료가 바뀌면 자료 우선', () =>
 });
 
 test('BLOCK 입력 형식', () => { const fu = parseFuel(T, ofp); eq(parseBlock('125.0', fu), 1250); eq(parseBlock('1250', fu), 1250); eq(parseBlock('', fu), null); assert.ok(Number.isNaN(parseBlock('abc', fu))); });
+
+test('ATIS: 요청 공항·고르기·오래된 자료·수신 오류', () => {
+  const l = atisAirports(ofp, parseWx(T, ofp)); deep(l.slice(0, 3), ['RKSI', 'WIII', 'WSSS']); eq(new Set(l).size, l.length); assert.ok(l.length <= 50 && ofp.refile.every(a => l.includes(a)));
+  const t0 = Date.UTC(2030, 0, 15, 1, 0), at = m => new Date(t0 - m * 60000).toISOString();
+  const row = (airport, type, m, o = {}) => ({ airport, type, letter: 'A', issuedAt: at(m), lastReceivedAt: at(m), text: 'TEST <b>', crcOk: true, available: true, ...o });
+  const rows = cleanRows([row('RKSI', 'departure', 90), row('RKSI', 'arrival', 5), row('RKSI', null, 300), row('WIII', null, 3), row('WSSS', 'departure', 2, { crcOk: false }), row('WSSS', 'enroute', 1), { airport: 'x' }, null]);
+  deep(pickAtis(rows, 'RKSI', 'dep').map(r => r.t), ['departure', 'arrival']); deep(pickAtis(rows, 'RKSI', 'arr').map(r => r.t), ['arrival']);
+  deep(pickAtis(rows, 'WIII', 'arr').map(r => r.t), ['combined']); deep(pickAtis(rows, 'WSSS', 'arr').map(r => r.t), ['departure']); deep(pickAtis(rows, 'RJAA', 'arr'), []);
+  const s = { key: 'k', rows, st: '', err: '', at: t0 }, h = atisHtml(s, 'RKSI', 'dep', t0); eq(h.split('지난 ATIS').length, 2); assert.ok(h.includes('&lt;b&gt;') && !h.includes('<b>TEST'));
+  assert.match(atisHtml(s, 'WSSS', 'arr', t0), /수신 오류/); assert.match(atisHtml(s, 'RJAA', 'arr', t0), /ATIS 없음/);
+  eq(mergeRows(rows, [], ['RKSI'], t0).some(r => r.a === 'RKSI'), false); eq(mergeRows(rows, [], [], t0 + 25 * 3600000).length, 0); assert.throws(() => cleanRows({}));
+});

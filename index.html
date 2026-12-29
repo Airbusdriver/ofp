@@ -390,6 +390,11 @@ html.dark .rf-v.bad,html.night .rf-v.bad{background:#3a1512;color:#ff8a7a}
 .wx-mk{flex:0 0 96px}.wx-chip{background:var(--rev-bg);color:var(--rev);border-color:var(--rev);font-weight:700}
 .wx-l.wx-at{background:var(--rev-bg);border-left-color:var(--rev)}.wx-l.wx-near{border-left-color:var(--rev)}.wx-l.wx-past,.wx-l.wx-future{opacity:.55}
 @media(max-width:640px){.wx-mk{flex-basis:70px}}
+.at-bar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0 0 10px}.at-bar .mini{min-height:44px;margin-left:auto}
+.at-c{border:1px solid var(--line);border-left:4px solid var(--rel);border-radius:8px;padding:8px 10px;margin:0 0 8px}.at-c.at-old{border-left-color:var(--rev)}
+.at-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:4px}.at-l{font-size:20px;color:var(--acc)}.at-ago{font-weight:700;color:var(--rel)}.at-old .at-ago{color:var(--rev)}
+.at-w{background:var(--rev-bg);color:var(--rev);border-color:var(--rev);font-weight:700}.at-x{white-space:pre-wrap;word-break:break-word;font-size:14px}.at-none{margin-bottom:8px}
+#sAtisKey{-webkit-text-security:disc;min-width:0;width:100%;box-sizing:border-box}
 /* 공항 지도 탭 (v1.26.0, airmap.js · airmap-view.js) — 폐쇄=빨강, 제한=노랑, 점선=일부 구간 */
 .am-bg{fill:var(--mp-land)}.am-apron{fill:var(--muted);fill-opacity:.16;stroke:none}.am-bld{fill:var(--muted);fill-opacity:.42}
 .am-twy{fill:none;stroke:var(--muted);stroke-opacity:.5;stroke-width:var(--tw);stroke-linejoin:round}
@@ -607,7 +612,7 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
   <div class="drop" id="drop">
     <h2>OFP PDF를 선택하세요</h2>
     <p>NOTAM 패키지가 들어 있는 브리핑 PDF 한 개, 또는 OFP와 NOTAM PDF를 함께 선택할 수 있습니다. 번역 파일(.json)도 함께 선택할 수 있습니다.</p>
-    <p>모든 처리는 이 기기 안에서만 이뤄지며, 파일은 어디에도 업로드되지 않습니다.</p>
+    <p>모든 처리는 이 기기 안에서만 이뤄지며, 파일은 어디에도 업로드되지 않습니다. 설정에 ATIS 키를 넣은 경우에만 OFP의 공항 코드를 airframes.io로 보내 ATIS를 받습니다.</p>
     <p style="margin-top:18px"><button class="primary" onclick="document.getElementById('file').click()">PDF 선택</button>
     <button id="btnLast" hidden>마지막 OFP 다시 열기</button></p>
     <div class="prog" id="prog" hidden><i></i></div>
@@ -656,6 +661,12 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
   <div class="frm">
     <div class="h">BP 탭에 표시할 정리 파일(.html)입니다. 이 기기에만 저장되며, 새 파일을 불러오면 내용이 바뀝니다.</div>
     <span class="note" id="bpInfo"></span><span><button id="sImportBp" type="button">Best Practice 불러오기</button> <button id="sClearBp" type="button">지우기</button></span>
+  </div>
+  <h3 style="margin:18px 0 8px">ATIS</h3>
+  <div class="frm">
+    <div class="h">airframes.io의 Read-only API 키입니다. 이 기기에만 저장됩니다. 넣으면 WX 탭을 열 때 키와 OFP에 나오는 공항 코드를 airframes.io로 보내 ATIS를 받습니다. 편명·항로 등 다른 내용은 보내지 않습니다.</div>
+    <label for="sAtisKey">API 키</label><input id="sAtisKey" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="붙여넣기">
+    <span class="note" id="atisInfo"></span><span><button id="sSaveAtis" type="button">키 저장</button> <button id="sClearAtis" type="button">지우기</button></span>
   </div>
   <p style="text-align:right;margin-bottom:0"><button id="sReset">기본값</button> <button id="sClose" class="primary">적용</button></p>
 </dialog>

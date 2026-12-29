@@ -17,6 +17,7 @@ import { bpStore, isBpFile, bpCount } from './bp.js';
 import { renderBp, bindBp } from './bp-view.js';
 import { parseWx } from './wx.js';
 import { renderWx } from './wx-view.js';
+import { atisAirports, fetchAtis, atisErr, mergeRows, atisBar, atisHtml, atisExtra } from './atis.js';
 import { parseEdto } from './edto.js';
 import { renderEdto } from './edto-view.js';
 import { parseCont3, cont3Count, renderCont3 } from './cont3.js';
@@ -45,7 +46,7 @@ import { trStore } from './trfile.js';
 import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.45.0';
+const APP_VERSION = '1.46.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -400,6 +401,7 @@ function render() {
     const clr = el.querySelector('#tkoClr'); if (clr) clr.onclick = () => apply('');
   }
   if (isFuel && fuOk) bindPart('FUEL & LOAD', () => bindFuel(el.querySelector('#fuel'), fu, v => { setBlk(ofp, fu, v); const y = scrollY; render(); scrollTo(0, y); }));
+  if (isWx) bindPart('ATIS', () => { paintAtis(); autoAtis(); });
   if (isBp) bindPart('BP', () => bindBp(el.querySelector('#bp'), bpStore.data, bpUi(), bpHooks));
   if (isBf && state.bf) bindPart('BRIEF', () => bindBrief(el.querySelector('#brief'), state.bfF, briefG(), briefHooks(ofp)));
   if (isAm && apList.length) bindAirMap(el.querySelector('#airmap'), state.R, state.am, airHooks()).catch(e => console.error('공항 지도 오류', e));
@@ -411,6 +413,49 @@ function render() {
   q.oninput = () => { state.q = q.value; refreshList(); for (const b of document.querySelectorAll('#grpAll button')) b.disabled = !!state.q.trim(); }; // 검색 중에는 모두 펼쳐 보이므로 접기 버튼도 끈다
   bindCards();
 }
+
+/* ---------- WX 탭 ATIS (atis.js) ---------- */
+const atis = { key: store.get('nf.atisKey', ''), st: '', err: '', stop: false, next: 0, asked: '', ...store.get('nf.atis', { rows: [] }) }; // at: 마지막으로 받은 시각
+function paintAtis() {
+  const bar = document.querySelector('#atisBar'); if (!bar || !state.prep) return;
+  const ofp = state.prep.ofp, now = Date.now();
+  bar.innerHTML = atisBar(atis, now);
+  for (const d of document.querySelectorAll('#wx [data-atis-ap]')) d.innerHTML = atisHtml(atis, d.dataset.atisAp, d.dataset.role, now);
+  const box = document.querySelector('#atisExtra'), x = atisExtra(atis, atisAirports(ofp, state.wx), [ofp.dep, ofp.dest, ofp.altn], now);
+  box.hidden = !x.n; box.querySelector('summary').textContent = `그 외 공항 ATIS (${x.n}) — REFILE·ERA 등`; box.querySelector('div').innerHTML = x.html;
+}
+async function loadAtis() {
+  const ofp = state.prep?.ofp, key = atis.key, list = ofp ? atisAirports(ofp, state.wx) : [];
+  if (!key || !list.length || atis.st) return;
+  atis.st = 'load'; atis.asked = list.join(); paintAtis();
+  try {
+    const rows = await fetchAtis(key, list), now = Date.now();
+    atis.rows = mergeRows(atis.rows, rows, list, now); atis.at = now; atis.err = ''; atis.next = now + 5 * 60000;
+    if (atis.key) store.set('nf.atis', { rows: atis.rows, at: now });
+  } catch (e) { atis.err = atisErr(e); atis.stop = e.status === 401 || e.status === 403; atis.next = Date.now() + (e.status === 429 ? 10 : 1) * 60000; }
+  atis.st = ''; paintAtis();
+  autoAtis(); // 받는 사이 다른 OFP를 열었으면 그 공항으로 다시 받는다
+}
+// WX 탭을 보고 있을 때만 받는다: 탭을 열 때, 그 뒤 5분마다
+function autoAtis() {
+  if (state.tab !== 'wx' || !document.querySelector('#atisBar') || document.visibilityState === 'hidden' || !atis.key || atis.stop) return;
+  if (atis.asked !== atisAirports(state.prep.ofp, state.wx).join() || Date.now() >= atis.next) loadAtis();
+}
+setInterval(() => { if (state.tab === 'wx') { paintAtis(); autoAtis(); } }, 60000);
+document.addEventListener('visibilitychange', () => { if (state.tab === 'wx') { paintAtis(); autoAtis(); } });
+document.addEventListener('click', e => { const a = e.target.dataset?.atis; if (a === 'get') loadAtis(); else if (a === 'set') { openSettings(); $('#sAtisKey').focus(); } });
+function atisInfo() { $('#atisInfo').textContent = atis.key ? `저장된 키: 끝자리 ${atis.key.slice(-4)}` : '저장된 키 없음'; $('#sAtisKey').value = ''; }
+$('#sSaveAtis').onclick = () => {
+  const v = $('#sAtisKey').value.trim(); if (!v) return;
+  if (!/^[\x21-\x7e]+$/.test(v)) { alert('API 키에 쓸 수 없는 글자가 있습니다. 다시 복사해 주세요.'); return; }
+  atis.key = v; atis.stop = false; atis.err = ''; atis.next = 0;
+  if (!store.set('nf.atisKey', v)) alert('이 기기에 키를 저장하지 못했습니다. 앱을 닫으면 다시 넣어야 합니다.');
+  atisInfo(); paintAtis(); autoAtis();
+};
+$('#sClearAtis').onclick = () => {
+  if (!atis.key && !atis.rows.length || !confirm('이 기기에 저장된 ATIS 키와 받은 ATIS를 지울까요?')) return;
+  Object.assign(atis, { key: '', rows: [], at: null, err: '' }); store.set('nf.atisKey', ''); store.set('nf.atis', { rows: [] }); atisInfo(); paintAtis();
+};
 
 /* ---------- BRIEF 탭 연결 ---------- */
 // 회사 표준 문구·기장 이름 등은 모든 비행 공통(nf.briefG), 그 비행 입력값은 OFP별(nf.brief, 새 OFP를 열면 초기화)
@@ -824,6 +869,7 @@ function openSettings() {
   $('#sKoMode').value = settings.koMode || 'auto';
   $('#sDec').checked = !!state.decOpen;
   $('#trCount').textContent = `저장된 번역 ${trStore.count()}건`;
+  atisInfo();
   dlg.showModal();
 }
 $('#btnSettings').onclick = openSettings;
