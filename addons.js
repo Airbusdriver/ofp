@@ -37,7 +37,7 @@ export function initAddons(hooks) {
     const bars = ok ? rest.rows.map(r => `<span class="tl-row"><span class="tl-who">${esc(r.name)}</span><span class="tl-bar">${r.segs.map(s => `<i class="${s.t === 'r' ? 'r' : 'd'}" style="flex:${+s.m} 1 0"></i>`).join('')}</span></span>`).join('') : '';
     home.innerHTML = `<div class="tl-cards">
       <button type="button" class="tl-card" data-id="rest"><b>교대 휴식 플래너</b><span class="tl-sub">${o ? `${esc(o.route)} · 이륙 ${esc(o.to)}Z · 비행 ${hm(o.ft)}` : '이륙시각과 비행시간을 직접 입력'}</span>${bars}<span class="tl-note">${ok ? esc(rest.note) : '휴식 순서와 시간표, WOCL 표시'}</span></button>
-      <button type="button" class="tl-card" data-id="flight"><b>편명 검색기</b><span class="tl-sub">편명 숫자만 넣으면 노선 표시</span><span class="tl-eg">예) 411 <b>ICN → AKL</b></span><span class="tl-note">대한항공 기본, 직접 추가한 편명 포함</span></button>
+      <button type="button" class="tl-card" data-id="flight"><b>편명 검색기</b><span class="tl-sub">편명 숫자만 넣으면 노선 표시</span><span class="tl-eg">예) 411 <b>ICN → AKL</b></span><span class="tl-note">대한항공 기본, 인천·국내 공항 다른 항공사와 직접 추가한 편명 포함</span></button>
     </div>`;
   }
   function draw() {
