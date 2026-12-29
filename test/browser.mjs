@@ -106,6 +106,26 @@ await step('도구: 휴식 플래너·편명 검색기가 열린다', async () =
   const f = g.frames().find(x => x.url().includes('/addon/flight/')); await f.fill('#num', '411'); await f.waitForFunction(() => /ICN/.test(document.querySelector('#out').innerText));
   assert.deepEqual(errs, []); await c.close();
 });
+await step('WX 탭 ATIS: 키 저장, 공항 코드만 요청, 표시, 끊김·잘못된 키', async () => {
+  const { c, g, errs } = await open(), reqs = []; let mode = 'ok';
+  await g.route('https://api.airframes.io/**', r => {
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'x-api-key' };
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    reqs.push(r.request()); if (mode === 'off') return r.abort();
+    if (mode === '401') return r.fulfill({ status: 401, headers: cors, body: '{}' });
+    const iso = m => new Date(Date.now() - m * 60000).toISOString(), row = (airport, type, m) => ({ airport, type, letter: 'R', issuedAt: iso(m), lastReceivedAt: iso(m), text: `${airport} DEMO INFO`, crcOk: true, available: true });
+    r.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ data: [row('RKSI', 'departure', 200), row('RKSI', 'arrival', 3), row('WIII', null, 4)] }) });
+  });
+  await tab(g, 'wx'); await g.waitForTimeout(300); assert.equal(reqs.length, 0, '키 없이 요청');
+  await g.click('[data-atis=set]'); await g.fill('#sAtisKey', 'demo-key-1234'); await g.click('#sSaveAtis'); await g.waitForSelector('.at-c', { state: 'attached' }); await g.click('#sClose');
+  await g.waitForSelector('.at-c'); assert.equal(await g.$$eval('.at-c', x => x.length), 3); assert.equal(await g.$$eval('.at-old', x => x.length), 1); assert.match(await g.innerText('#wx'), /ATIS 없음/);
+  const u = new URL(reqs[0].url()); assert.deepEqual([...u.searchParams.keys()], ['airport', 'hours']); assert.match(u.searchParams.get('airport'), /^[A-Z]{4}(,[A-Z]{4})*$/); assert.equal(reqs[0].method(), 'GET'); assert.equal(reqs[0].headers()['x-api-key'], 'demo-key-1234'); assert.ok(!reqs[0].headers().referer);
+  const n = reqs.length; await tab(g, 'init'); await tab(g, 'wx'); await g.waitForTimeout(200); assert.ok(reqs.length === n, '탭을 오갈 때마다 받지 않는다');
+  mode = 'off'; await g.click('[data-atis=get]'); await g.waitForFunction(() => /오프라인/.test(document.querySelector('#atisBar').textContent)); assert.equal(await g.$$eval('.at-c', x => x.length), 3, '마지막 자료 유지');
+  mode = '401'; await g.click('[data-atis=get]'); await g.waitForFunction(() => /키가 맞지/.test(document.querySelector('#atisBar').textContent));
+  await g.evaluate(() => document.documentElement.classList.add('night')); if (process.env.SHOT) await g.screenshot({ path: process.env.SHOT, fullPage: true });
+  assert.equal(await g.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0); assert.deepEqual(errs.filter(e => !/api\.airframes\.io/.test(e)), []); await c.close();
+});
 if (kind === 'chromium') await step('오프라인에서 다시 열린다', async () => { // webkit 자동화는 오프라인 서비스워커 시험을 지원하지 않는다
   const { c, g } = await open(); await g.evaluate(async () => { await navigator.serviceWorker.register('./sw.js'); await navigator.serviceWorker.ready; });
   await g.waitForTimeout(1500); await c.setOffline(true); await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#tabs button'); for (const t of await tabIds(g)) await tab(g, t); await c.close();
