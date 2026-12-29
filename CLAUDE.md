@@ -237,7 +237,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공�
 ## NOTICE 탭 (v1.35.0, notice.js · notice-view.js) — MEL/CDL 탭 왼쪽
 - 출처: DISPATCH RELEASE INFORMATION 페이지의 "n. FLIGHT SPECIAL NOTICE"부터 "MEL / CDL ITEMS" 머리(없으면 다음 번호 머리) 앞까지. `- …` 줄과 한 줄 전체가 `// … //`인 줄에서 새 항목을 시작한다
 - 이 비행 공지를 위에, 모든 OFP에 있는 공통 문구(RVSM 고도계 기록, 제출된 ATS FPL 우선)를 아래에 둔다. 항목마다 OFP 원문을 항상 함께 보여준다. 탭 숫자 = 공통 문구를 뺀 공지 수
-- 요약 규칙: 직항 요청(현재 계획·요청 경로·시작 지점 ETO와 이륙 후 경과, FPL 15항과 대조) · 센터 탱크 연료 확인(적용 범위와 계획 BLOCK 비교) · 보안 상태 보고(보고 지점 ETO, 내용, NOTAM 번호) · 노선 연료 통계
+- 요약 규칙: 직항 요청(현재 계획·요청 경로·시작 지점 ETO와 이륙 후 경과, FPL 15항과 대조) · 센터 탱크 연료 확인(적용 범위와 FUEL & LOAD의 BLOCK 비교, 바꾸지 않았으면 계획 BLOCK) · 보안 상태 보고(보고 지점 ETO, 내용, NOTAM 번호) · 노선 연료 통계
 - **규칙에 맞지 않는 공지, 부정문(DO NOT, NOT AVBL 등), 직항이 둘 이상인 공지는 요약하지 않고** '원문 확인'으로 원문과 본문에 나온 navlog 지점 ETO만 보여준다(추측 금지, 직역은 이 문장들에서 뜻이 틀려 쓰지 않음)
 - 검증: KAL436 WIII→RKSI 28DEC26(원본 55쪽 PDF, 헤드리스 Chrome 820×1180·1180×820) 공지 2건 — RUGMA DCT OLMEN(ETO 2119Z, 이륙 후 5:49, 이륙 1600 입력 시 2149Z), 센터 탱크 98,000–102,600 LB와 BLOCK 106,400 LB 범위 밖. AAR541은 해당 문장만 넣어 확인(DOVIV 보안 보고, 연료 통계). 야간 모드·모든 탭 콘솔 오류 없음(게이트 자료 404 제외). iPad 실기 확인은 아직
 
@@ -271,7 +271,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공�
 
 ## FUEL & LOAD 탭 (v1.6.x, fuel.js · fuel-view.js)
 - 용도(사용자 결정): FMS 초기 셋업 전용. 로드시트 입력·재계산 없음(v1.6.1에서 제거). 기본은 OFP 계획값을 표시한다.
-- **BLOCK 변경(v1.39.0, 사용자 요청):** FMS 화면의 BLOCK 칸에 직접 입력(`195.5` 또는 OFP 표기 `1955`). OFP 값과 차이를 옆에 두고, 아래 '변경 전후' 표에 BLOCK·TRIP·TOW·LW·EXTRA·EFOB의 OFP/변경/차이를 보인다. TRIP은 OFP 노트 `TRIP FUEL INCREASE FOR n ADDITIONAL TAKE OFF WEIGHT`로 추정(없으면 그대로 두고 안내). EFOB DEST = FOD + 변경분. 필요 연료(RQD TAKEOFF + TAXI)보다 적으면 경고, 무게 제한은 바꾼 값으로, OFP 합계 검증은 계획값으로. 저장 `nf.block` {k, v} — 같은 OFP에서만 유지, 계획 연료·무게가 다른 새 OFP면 버린다. 탭 숫자 '변경'. 다른 탭은 OFP 계획값 그대로
+- **BLOCK 변경(v1.39.0, 사용자 요청):** FMS 화면의 BLOCK 칸에 직접 입력(`195.5` 또는 OFP 표기 `1955`). OFP 값과 차이를 옆에 두고, 아래 '변경 전후' 표에 BLOCK·TRIP·TOW·LW·EXTRA·EFOB의 OFP/변경/차이를 보인다. TRIP은 OFP 노트 `TRIP FUEL INCREASE FOR n ADDITIONAL TAKE OFF WEIGHT`로 추정(없으면 그대로 두고 안내). EFOB DEST = FOD + 변경분. 필요 연료(RQD TAKEOFF + TAXI)보다 적으면 경고, 무게 제한은 바꾼 값으로, OFP 합계 검증은 계획값으로. 저장 `nf.block` {k, v} — 같은 OFP에서만 유지, 계획 연료·무게가 다른 새 OFP면 버린다. 탭 숫자 '변경'. TRIP 추정은 줄일 때도 같은 비율(사용자 결정). NOTICE 탭의 BLOCK 표시·센터 탱크 범위 판정도 바꾼 BLOCK을 쓰고 OFP 값을 함께 적는다(사용자 결정). 그 밖의 탭은 OFP 계획값 그대로
 - 파싱 대상: OFP CFP 머리(FLIGHT RELEASE ~ DIST LATITUDE)의 연료표(TRIP · RESERVE · ALTN/xxxx · FINAL RES · n PCT CONT · REFILE RES · RQD TAKEOFF · DISC · TANKERING · PLN TAKEOFF · TAXI · RAMP OUT · FOD)와 무게 열(ZFW · MZFW · TOW · MTOW · LDW · MLDW · TOF · TIF · PLD · SOW · PLAN AGTOW)
 - 단위: 헤더 UNIT 값(100LBS/100KGS) 그대로 쓰고, 화면에는 ÷10 (예: 1935 → 193.5 = ×1000 LB)
 - 값 출처(사용자 확정):

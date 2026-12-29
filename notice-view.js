@@ -9,7 +9,10 @@ const mono = s => `<b class="nt-m">${esc(s)}</b>`;
 const CONTENT_KO = { 'FLIGHT NUMBER': '편명', 'SSR TRANSPONDER CODE': 'SSR 코드', 'CURRENT POSITION': '현재 위치', 'NORMALITY OF SECURITY STATUS': '보안 상태 정상 여부' };
 
 /** 항목 → {tag, cls, title, ko:[html], rows:[[이름, html]], warn:[html]} */
-function describe(it, { ofp, ctx, fu, fpl }) {
+function describe(it, { ofp, ctx, fu, fpl, blk = null }) {
+  // BLOCK: FUEL & LOAD 탭에 표시 중인 값. 바꿨으면 OFP 값도 함께
+  const chg = blk != null, blkName = chg ? 'BLOCK (변경)' : '계획 BLOCK';
+  const blkHtml = () => !fu || !fu.ramp ? '—' : `<b>${N((blk ?? fu.ramp.f) * fu.unitBase)} ${fu.unit}</b>${chg ? ` <span class="note">FUEL &amp; LOAD에서 바꾼 값 · OFP ${N(fu.ramp.f * fu.unitBase)}</span>` : ''}`;
   const pt = name => ctx.pts.find(p => p.name === name);
   const pass = name => { const p = pt(name); return p ? `<b>${fmtZ(ctx.eto(p.cum), false)}</b> <span class="note">이륙 후 ${HM(p.cum)}</span>` : '<span class="note">navlog에 없는 지점</span>'; };
   switch (it.kind) {
@@ -24,12 +27,12 @@ function describe(it, { ofp, ctx, fu, fpl }) {
       return { tag: 'ATC 요청', cls: 'act', title: `${it.from} DIRECT ${it.to} 요청`, ko: [`ATC에 ${mono(`${it.from} → ${it.to}`)} 직항을 요청합니다.`], rows, warn };
     }
     case 'ctank': {
-      const b = blockVsRange(it, fu), rg = `${N(it.lo)}–${N(it.hi)} ${it.unit}`;
+      const b = blockVsRange(it, fu, blk), rg = `${N(it.lo)}–${N(it.hi)} ${it.unit}`;
       const st = !b ? '<span class="note">OFP BLOCK과 비교하지 못함</span>' : b.st === 'in' ? '<b class="nt-in">범위 안, 확인 필요</b>' : `<b>범위 밖</b> <span class="note">${b.st === 'above' ? '상한보다' : '하한보다'} ${N(b.d)} ${it.unit} ${b.st === 'above' ? '많음' : '적음'}</span>`;
-      return { tag: !b ? '확인' : b.st === 'in' ? '확인 필요' : '계획 연료 기준 해당 없음', cls: b && b.st !== 'in' ? 'info' : 'act', title: `센터 탱크 연료 ${N(it.ctr)} ${it.unit} 확인`,
+      return { tag: !b ? '확인' : b.st === 'in' ? '확인 필요' : `${chg ? '변경 BLOCK' : '계획 연료'} 기준 해당 없음`, cls: b && b.st !== 'in' ? 'info' : 'act', title: `센터 탱크 연료 ${N(it.ctr)} ${it.unit} 확인`,
         ko: [`총연료가 ${rg}이면 센터 탱크에 ${N(it.ctr)} ${it.unit}가 있는지 확인합니다.`, ...(it.lcc ? ['그만큼 없으면 양쪽 날개와 센터 탱크의 연료량을 각각 LCC에 알립니다.'] : [])],
-        rows: [['적용 범위', `<b>${rg}</b>`], ['계획 BLOCK', b ? `<b>${N(b.v)} ${it.unit}</b>` : '—'], ['판정', st]],
-        note: b && b.st !== 'in' ? '계획 BLOCK(RAMP OUT) 기준입니다. 실제 급유량이 범위에 들어오면 확인하세요.' : '계획 BLOCK(RAMP OUT) 기준입니다. 실제 급유량으로 다시 확인하세요.' };
+        rows: [['적용 범위', `<b>${rg}</b>`], [blkName, blkHtml()], ['판정', st]],
+        note: `${chg ? 'FUEL &amp; LOAD에서 바꾼 BLOCK' : '계획 BLOCK(RAMP OUT)'} 기준입니다. ${b && b.st !== 'in' ? '실제 급유량이 범위에 들어오면 확인하세요.' : '실제 급유량으로 다시 확인하세요.'}` };
     }
     case 'sec': {
       const c = it.content && it.content.split(',').map(x => x.trim().replace(/^AND\s+/, '')).filter(Boolean);
@@ -46,9 +49,9 @@ function describe(it, { ofp, ctx, fu, fpl }) {
         rows: fpl ? [['제출 사본', sub ? '이 OFP에 있음' : '이 OFP에서 찾지 못함']] : [] };
     }
     default: {
-      // 요약 규칙이 없는 공지: 원문만 두고, 본문에 나온 navlog 지점(5글자)의 통과시각만 붙인다
+      // 요약 규칙이 없는 공지: 원문만 두고, 본문에 나온 navlog 지점(5글자)의 통과시각과, BLOCK 연료 이야기면 현재 BLOCK 값만 붙인다(판정은 하지 않음)
       const fx = [...new Set(it.text.match(/\b[A-Z]{5}\b/g) || [])].filter(pt);
-      return { tag: '원문 확인', cls: 'act', title: it.text.length > 70 ? it.text.slice(0, 70).replace(/\s+\S*$/, '') + ' …' : it.text, ko: ['요약 규칙이 없는 공지입니다. 아래 원문을 읽으세요.'], rows: fx.map(f => [`${f} 통과`, pass(f)]) };
+      return { tag: '원문 확인', cls: 'act', title: it.text.length > 70 ? it.text.slice(0, 70).replace(/\s+\S*$/, '') + ' …' : it.text, ko: ['요약 규칙이 없는 공지입니다. 아래 원문을 읽으세요.'], rows: [...(/\bBLOCK\b(?!\s*(?:TIME|HOUR))|\bRAMP (?:OUT|FUEL)\b|\bTOTAL FUEL\b|\bFUEL ON BOARD\b/.test(it.text) ? [[blkName, blkHtml()]] : []), ...fx.map(f => [`${f} 통과`, pass(f)])] };
     }
   }
 }

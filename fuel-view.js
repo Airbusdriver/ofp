@@ -65,7 +65,7 @@ export function renderFuel(fu, ofp, ctx, blk = null) {
   if (chg) {
     const rows = [['BLOCK', 'block'], ['TRIP', 'trip'], ['TOW', 'tow'], ['LW', 'lw'], ['EXTRA', 'extra'], [`EFOB DEST ${P.dest || ''}`, 'efobDest'], [`EFOB ALTN ${P.altnIcao || ''}`, 'efobAltn']];
     h += `<div class="grp">BLOCK 변경 전후 <span class="ln"></span></div><div class="panel rc-wrap"><table class="rc-t"><thead><tr><th>항목</th><th>OFP</th><th>변경</th><th>차이</th></tr></thead><tbody>${rows.map(([l, k]) => `<tr><th>${esc(l)}</th><td class="mono">${W(P0[k])}</td><td class="mono"><b>${W(P[k])}</b></td><td class="mono">${P[k] == null || P0[k] == null ? '' : sign(P[k] - P0[k])}</td></tr>`).join('')}</tbody></table>
-      <p class="note">${fu.tripAdj ? `TRIP은 OFP 노트(이륙중량 ${fu.tripAdj.per.toLocaleString()} 증가마다 TRIP ${fu.tripAdj.inc.toLocaleString()} 증가)로 추정했습니다. 줄일 때도 같은 비율을 썼습니다. 실제 값은 FMS 계산을 확인하세요.` : 'OFP에 이륙중량에 따른 TRIP 보정 노트가 없어 TRIP은 그대로 두었습니다. 실제로는 연료를 더 실으면 TRIP도 늘어납니다.'} 비행시간·ETA와 다른 탭(NOTICE 등)은 OFP 계획값 그대로입니다.</p></div>`;
+      <p class="note">${fu.tripAdj ? `TRIP은 OFP 노트(이륙중량 ${fu.tripAdj.per.toLocaleString()} 증가마다 TRIP ${fu.tripAdj.inc.toLocaleString()} 증가)로 추정했습니다. 줄일 때도 같은 비율을 썼습니다. 실제 값은 FMS 계산을 확인하세요.` : 'OFP에 이륙중량에 따른 TRIP 보정 노트가 없어 TRIP은 그대로 두었습니다. 실제로는 연료를 더 실으면 TRIP도 늘어납니다.'} NOTICE 탭의 BLOCK도 이 값으로 바뀝니다. 비행시간·ETA와 그 밖의 탭은 OFP 계획값 그대로입니다.</p></div>`;
   }
 
   // ---------- 무게 제한 ----------
