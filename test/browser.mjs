@@ -147,6 +147,11 @@ await step('도구: 휴식 플래너·편명 검색기가 열린다', async () =
   await f.click('#addbox summary'); await f.fill('#apfx', '아시아나'); await f.fill('#anum', '9999'); await f.fill('#aroute', 'ICN-NRT'); await f.click('#addbtn'); assert.match(await f.innerText('#mine'), /OZ 9999/);
   assert.deepEqual(errs, []); await c.close();
 });
+await step('COMPANY RADIO: 정보줄에 출발·도착 주파수와 콜사인', async () => {
+  const { c, g, errs } = await open(), t = (await g.$$eval('.cofreq .cfl', x => x.map(e => e.innerText.replace(/\s+/g, ' ').trim())));
+  assert.deepEqual(t, ['출발 RKSI CO RADIO 130.99 DEMO DEPARTURE/DISPATCH', '도착 WIII CO RADIO 131.990 DEMO HANDLING']);
+  assert.deepEqual(errs, []); await c.close();
+});
 await step('OEB·TAB: 불러오기, 기번별 표시, 요약·원본, 다시 그려도 펼친 상태 유지, 다른 기번·잘못된 파일, 유지·지우기', async () => {
   const { c, g, errs } = await open(); let msg = ''; g.on('dialog', d => { msg = d.message(); d.accept().catch(() => { }); });
   const said = async re => { for (let i = 0; i < 50 && !re.test(msg); i++) await g.waitForTimeout(100); assert.match(msg, re); }; // WebKit은 알림 이벤트가 화면보다 늦게 온다

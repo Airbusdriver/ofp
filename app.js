@@ -43,6 +43,7 @@ import { acftInfo, renderAcft } from './acft.js';
 import { tabStore, isTabFile, renderTabs, bindTabs, tabLabel } from './fcomtab.js';
 import { findGate, fetchGates, gateHtml, gateBarHtml, gateBarInfo, autoMsg, pickGate, gateField, apiGate } from './gate.js';
 import { parseRegCheck, renderRegCheck } from './regcheck.js';
+import { parseCoFreq, renderCoFreq } from './cofreq.js';
 import { renderMap, bindMap } from './map-view.js';
 import { airportList, surfaceOf, AP_SECTS } from './airmap.js';
 import { renderAirMap, bindAirMap } from './airmap-view.js';
@@ -53,7 +54,7 @@ import { trStore } from './trfile.js';
 import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.54.0';
+const APP_VERSION = '1.55.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -218,6 +219,7 @@ function analyzeAndRender() {
     state.rf = readPart('REFILE 연료', () => parseRefile(T, state.prep.ofp));
     state.sr = readPart('SR', () => parseSr(T));
     state.rg = readPart('등록기호 대조', () => parseRegCheck(T, state.mel && state.mel.reg));
+    state.cf = readPart('COMPANY RADIO', () => parseCoFreq(T, state.prep.ofp, state.prep.notams));
     { // 기체 차이: 등록부호는 OFP(머리표·DISPATCH RELEASE), 없으면 FPL 18항 REG/
       const rg = state.rg, fr = rg && rg.fpl.find(x => x.reg);
       state.ac = readPart('기체 차이', () => acftInfo((rg && rg.ofpReg) || (state.mel && state.mel.reg) || (fr && fr.reg), state.fu));
@@ -354,6 +356,7 @@ function render() {
     ${state.ac ? drawPart('기체 차이', () => renderAcft(state.ac)) : ''}
     ${state.ac ? drawPart('OEB·TAB', () => renderTabs(tabStore.data, state.ac.reg, renderAcft(state.ac, 'tab'))) : ''}
     <div class="apnames">${airLine('출발', ofp.dep)}${airLine('도착', ofp.dest)}${airLine('교체', ofp.altn)}</div>
+    ${state.cf ? drawPart('COMPANY RADIO', () => renderCoFreq(state.cf, notams)) : ''}
     <div class="flt sub">
       <span class="kv">날짜 <b>${ofp.date != null ? fmtZ(ofp.date).slice(0, 5) + String(new Date(ofp.date).getUTCFullYear()).slice(2) : '—'}</b></span>
       <span class="kv">ETD <b>${ofp.etd != null ? fmtZ(ofp.etd, false) : '—'}</b></span>
