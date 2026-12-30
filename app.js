@@ -40,6 +40,7 @@ import { renderSecy, secyNotams, secyDepLevel } from './secy-view.js';
 import { buildMap } from './map.js';
 import { AIRNAMES, airName } from './airnames.js';
 import { acftInfo, renderAcft } from './acft.js';
+import { tabStore, isTabFile, renderTabs, bindTabs, tabLabel } from './fcomtab.js';
 import { findGate, fetchGates, gateHtml, gateBarHtml, gateBarInfo, autoMsg, pickGate, gateField, apiGate } from './gate.js';
 import { parseRegCheck, renderRegCheck } from './regcheck.js';
 import { renderMap, bindMap } from './map-view.js';
@@ -52,7 +53,7 @@ import { trStore } from './trfile.js';
 import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.53.1';
+const APP_VERSION = '1.54.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -197,6 +198,7 @@ function drawPart(name, fn, alt) {
     return alt !== undefined ? alt : `<div class="warn">${esc(name)} 내용을 표시하지 못했습니다. ${FAIL_NOTE} (${esc(e && e.message || e)})</div>`;
   }
 }
+const ftOpen = new Set(); // 펼쳐 둔 OEB·TAB
 function bindPart(name, fn) { try { return fn(); } catch (e) { console.error(`${name} 조작 연결 실패`, e); } }
 function analyzeAndRender() {
   const t0 = performance.now();
@@ -350,6 +352,7 @@ function render() {
     </div>
     ${state.rg ? drawPart('등록기호 대조', () => renderRegCheck(state.rg)) : ''}
     ${state.ac ? drawPart('기체 차이', () => renderAcft(state.ac)) : ''}
+    ${state.ac ? drawPart('OEB·TAB', () => renderTabs(tabStore.data, state.ac.reg, renderAcft(state.ac, 'tab'))) : ''}
     <div class="apnames">${airLine('출발', ofp.dep)}${airLine('도착', ofp.dest)}${airLine('교체', ofp.altn)}</div>
     <div class="flt sub">
       <span class="kv">날짜 <b>${ofp.date != null ? fmtZ(ofp.date).slice(0, 5) + String(new Date(ofp.date).getUTCFullYear()).slice(2) : '—'}</b></span>
@@ -420,6 +423,7 @@ function render() {
     tko.onkeydown = e => { if (e.key === 'Enter') tko.blur(); };
     const clr = el.querySelector('#tkoClr'); if (clr) clr.onclick = () => apply('');
   }
+  bindPart('OEB·TAB', () => { bindTabs(el, ftOpen); const b = $('#ftImport'); if (b) b.onclick = () => $('#trFile').click(); });
   bindPart('PA 알림', () => { pa.bind(el, () => { const y = scrollY; render(); scrollTo(0, y); }); pa.tick(); });
   if (isFuel && fuOk) bindPart('FUEL & LOAD', () => bindFuel(el.querySelector('#fuel'), fu, v => { setBlk(ofp, fu, v); const y = scrollY; render(); scrollTo(0, y); }));
   if (isWx) bindPart('ATIS', () => { paintAtis(); autoAtis(); });
@@ -885,20 +889,21 @@ function refreshListKeepScroll() { const y = scrollY; refreshList(); scrollTo(0,
 
 /* ---------- 번역 파일 ---------- */
 async function importTranslations(files) { // 번역 파일, MEL·CDL 데이터 파일, Best Practice 파일을 함께 받는다
-  const msgs = []; let melIn = false, bpIn = false, rlIn = false;
+  const msgs = []; let melIn = false, bpIn = false, rlIn = false, ftIn = false;
   for (const f of files) {
     try {
       const text = await f.text();
       if (isBpFile(text)) { msgs.push(`${f.name}: ${await bpStore.import(text, f.name)}`); bpIn = true; continue; }
       if (isRulesFile(text)) { msgs.push(`${f.name}: ${await rulesStore.put(JSON.parse(text))}`); rlIn = true; continue; }
       if (isJeppFile(text)) { msgs.push(`${f.name}: ${await jeppStore.put(JSON.parse(text))}`); rlIn = true; continue; }
+      if (isTabFile(text)) { msgs.push(`${f.name}: ${await tabStore.import(JSON.parse(text))}`); ftIn = true; continue; }
       if (isManualFile(text)) { msgs.push(`${f.name}: ${await melStore.import(JSON.parse(text))}`); melIn = true; continue; }
       const r = trStore.importText(text); msgs.push(`${f.name}: ${r.added}건 불러옴${r.flight ? ` (${r.flight})` : ''}`);
     } catch (e) { msgs.push(`${f.name}: ${e.message}`); }
   }
   alert(msgs.join('\n'));
-  if (state.R) { if (bpIn || rlIn || (melIn && state.tab === 'mel')) { const y = scrollY; render(); scrollTo(0, y); } else if (document.getElementById('list')) refreshListKeepScroll(); }
-  melInfo(); bpInfo(); rulesInfo();
+  if (state.R) { if (bpIn || rlIn || ftIn || (melIn && state.tab === 'mel')) { const y = scrollY; render(); scrollTo(0, y); } else if (document.getElementById('list')) refreshListKeepScroll(); }
+  melInfo(); ftInfo(); bpInfo(); rulesInfo();
   const c = $('#trCount'); if (c) c.textContent = `저장된 번역 ${trStore.count()}건`;
 }
 
@@ -910,6 +915,16 @@ $('#sClearMel').onclick = async () => {
   if (!(melStore.data.mel || melStore.data.cdl) || !confirm('이 기기에 저장된 MEL·CDL 데이터를 지울까요?')) return;
   try { await melStore.clear(); } catch (e) { alert(`지우지 못했습니다: ${e.message || e}`); }
   melInfo(); if (state.R && state.tab === 'mel') render();
+};
+
+/* ---------- OEB·TAB 데이터 ---------- */
+function ftInfo() { const d = tabStore.data; $('#ftInfo').textContent = d ? `${tabLabel(d)} · 만든 날 ${d.made || '—'}` : '없음'; }
+tabStore.load().then(d => { ftInfo(); if (d && state.R) { const y = scrollY; render(); scrollTo(0, y); } });
+$('#sImportFt').onclick = () => $('#trFile').click();
+$('#sClearFt').onclick = async () => {
+  if (!tabStore.data || !confirm('이 기기에 저장된 OEB·TAB 데이터를 지울까요?')) return;
+  try { await tabStore.clear(); } catch (e) { alert(`지우지 못했습니다: ${e.message || e}`); }
+  ftInfo(); if (state.R) render();
 };
 
 /* ---------- Best Practice 데이터 ---------- */

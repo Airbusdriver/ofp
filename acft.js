@@ -76,7 +76,9 @@ export function acftInfo(reg, fu) {
 const KG_PER_LB = 0.45359237;
 const t1 = kg => (kg / KG_PER_LB / 1000).toFixed(1);
 const l1 = lb => (lb / 1000).toFixed(1);
-export function renderAcft(A) {
+// part 'tab' = 다른 문서로 붙인 TAB 줄만 (FCOM 현행판에 아직 없는 것, fcomtab.js가 OEB·TAB 목록에 함께 놓는다)
+export function renderAcft(A, part) {
+  if (part === 'tab' && !A.found) return '';
   if (!A.reg) return `<div class="acft none"><span class="acl">기체</span> OFP에서 등록부호를 찾지 못했습니다 — 기체 차이를 표시할 수 없습니다</div>`;
   if (!A.found) return `<div class="acft none"><span class="acl">기체</span> <b>${esc(A.reg)}</b> — A350 KE/OZ 기체 차이 표에 없는 기번입니다</div>`;
   const wvTxt = A.wvMatch && A.wvMatch.length ? A.wvMatch.join('·') : A.wv.join('/');
@@ -91,7 +93,8 @@ export function renderAcft(A) {
   h += A.rmp === 'V2' ? ch('hi', 'RMP <b>V2</b> DRAIMS', 'Digital Audio · RAD NAV → NAV 페이지 · Common Area SQWK') : ch('off', 'RMP V1', 'Analog Audio');
   h += A.fcd ? ch('hi', 'FCD keys <b>Yes</b>', 'Fan Cowl Doors(FCD) keys 장착 (GEN-IFIT-00025413.0002001)') : ch('off', 'FCD keys No', 'Fan Cowl Doors(FCD) keys 없음 (GEN-IFIT-00025413.0001001)');
   h += `</div>`;
-  if (A.tabNoGs) h += `<details class="actab-row"><summary><span class="acl">TAB</span><span class="actab" title="${esc(A.reg)} 해당 TAB — 눌러서 상세">${TAB_NO_GS_TEXT}</span><span class="tabmore o">▸ 상세 보기</span><span class="tabmore c">▾ 상세 닫기</span></summary><div class="tabdet">${TAB_NO_GS_DETAIL}</div></details>`;
+  const tabRow = `<details class="actab-row"><summary><span class="acl">TAB</span><span class="actab" title="${esc(A.reg)} 해당 TAB — 눌러서 상세">${TAB_NO_GS_TEXT}</span><span class="tabmore o">▸ 상세 보기</span><span class="tabmore c">▾ 상세 닫기</span></summary><div class="tabdet">${TAB_NO_GS_DETAIL}</div></details>`;
+  if (part === 'tab') return A.tabNoGs ? tabRow : '';
 
   // 자세히
   let d = `<table class="actbl"><tr><th>WV</th><th>MTOW</th><th>MLW</th><th>MZFW</th><th>Max Taxi</th></tr>`;
