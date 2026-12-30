@@ -265,9 +265,10 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공�
   - 회사 매뉴얼 원문이라 **이 저장소에도 aip-cards에도 넣지 않는다.** `*_jepp.json`을 기기에서 불러와 IndexedDB(`ofp-rules`의 `jepp`, 쪽 그림은 `jeppimg`)에만 저장. 커밋 메시지·PR에도 원문을 옮기지 않는다
   - 만들기: `python3 tools/build-jepp.py <PDF> <대조표_jepp_spec.json> <이름>_jepp.json --made=YYYY-MM-DD`. 대조표의 인용문이 그 쪽에 글자 그대로 없으면 쓰지 않는다. 512쪽·64개 나라, 모든 쪽의 원본 그림(webp)을 넣는다(약 41MB, 사용자 결정 2026-12-30). 그림은 기기에 쪽마다 따로 저장하고 펼친 쪽만 읽는다. **그림이 있으면 영어 추출 글자는 번역이 없는 나라에서도 보여주지 않는다**(v1.57.0)
   - 표시: 다름 / JEPP만 / 같음 / AIP만 / 대조 전. **대조한 뒤 AIP 글이 바뀌면 'AIP가 바뀜 · 다시 대조 필요'로 바뀐다**(대조표에 그때의 AIP 원문을 함께 둠). 비행일이 자료를 받은 날에서 28일을 넘으면 개정 확인 안내
-  - **한글 번역(v1.52.0, 사용자 결정 2026-12-30):** 주제별 소제목과 항목 목록으로 다시 정리하되 내용은 줄이지 않는다. 숫자·FL·주파수·코드·관제용어는 영어로 둔다. shall·must·no person may = 의무, should·recommended = 권고이고 원문 낱말을 함께 적는다. 번역이 먼저 보이고 쪽 그림은 접어 둔다. **번역이 있으면 영어 원문 글자는 보여주지 않는다**(v1.52.1, 사용자 결정. 그림이 없는 쪽만 글자로. 원문은 '다시 번역 필요' 판정용으로 파일에 남긴다). 지금은 한국만
+  - **한글 번역(v1.52.0, 사용자 결정 2026-12-30):** 주제별 소제목과 항목 목록으로 다시 정리하되 내용은 줄이지 않는다. 숫자·FL·주파수·코드·관제용어는 영어로 둔다. shall·must·no person may = 의무, should·recommended = 권고이고 원문 낱말을 함께 적는다. 번역이 먼저 보이고 쪽 그림은 접어 둔다. **번역이 있으면 영어 원문 글자는 보여주지 않는다**(v1.52.1, 사용자 결정. 그림이 없는 쪽만 글자로. 원문은 '다시 번역 필요' 판정용으로 파일에 남긴다). 64개 나라로 넓히는 중(있는 나라는 `_jepp.json`의 `states.*.ko`로 확인)
     - **번역도 저장소에 넣지 않는다**(커밋 메시지·PR·테스트 포함). `_jepp.json`의 `states.KR.ko` {at, pages: 번역할 때의 쪽 원문, secs: [{h, i: [{t, v, s, lv, w, src}]}]}에만 담는다
     - 넣기: `python3 tools/jepp-ko.py <자료_jepp.json> <번역_jepp_spec.json> <결과_jepp.json>`. 빠진 원문·없는 숫자나 코드·의무/권고 표시가 하나라도 맞지 않으면 쓰지 않는다. **매뉴얼이 개정되면** 새 자료를 만든 뒤 두 번째 자리에 이전 `_jepp.json`을 넣어 번역을 옮긴다(옮기지 않으면 새 파일에는 번역이 없다)
+    - **여러 나라(2026-12-30부터):** 나라마다 `CC.txt`를 쓰고 `python3 tools/jepp-mkko.py <자료_jepp.json> <번역 폴더> --out=<결과_jepp.json> --made=YYYY-MM-DD`로 넣는다. 원문 토막 번호는 `--show CC`로 본다. 표는 글자 추출이 흐트러지므로 쪽 그림과 대조한다. 번역 글도 저장소에 올리지 않는다
     - '다시 번역 필요': 앱이 번역할 때의 원문과 지금 원문을 쪽 이름으로 비교한다(줄바꿈 차이는 무시). 항목의 원문이 없어졌으면 그 항목에, 쪽 글이 조금이라도 다르면(개정일 포함) 그 쪽과 맨 위에 표시한다
   - 지금은 한국만 대조했다. 일본은 AIP GEN·ENR을 받은 뒤 대조한다
 - 카드가 없는 공항: AIP 글이 있으면 AD 2.20~2.22 원문과 '카드 정리 전', 없으면 '자료 없음'(추측하지 않음)
@@ -413,7 +414,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공�
 - `brief.js` / `brief-view.js` (BRIEF 합동 브리핑 대본)
 - `secy.js` / `secy-view.js` (SECURITY — 회사 보안 공지)
 - `bp.js` / `bp-view.js` (BP — Best Practice)
-- `rules.js` / `rules-view.js` (AIP/JEPP — 공항 카드) · `enroute.js` / `enroute-view.js` (경유 FIR) · `jepp.js`(Jeppesen 자료) · `tools/build-jepp.py` · `tools/jepp-ko.py`(한글 번역 넣기)
+- `rules.js` / `rules-view.js` (AIP/JEPP — 공항 카드) · `enroute.js` / `enroute-view.js` (경유 FIR) · `jepp.js`(Jeppesen 자료) · `tools/build-jepp.py` · `tools/jepp-ko.py` · `tools/jepp-mkko.py`(한글 번역 넣기)
 - `live.js` / `live-view.js` (지도 탭 항공기 위치)
 - `pa.js` (알림 팝업 — clearance 요청·도착 안내방송·TOD) · `clr.js`(공항별 요청 시점) · `tools/fetch-clr.mjs`(AIP 대조) · `data/clr.json`(자동 갱신)
 - `map.js` / `map-view.js` (지도) · `mapdata/` (배경 레이어 파일) · `tools/build-mapdata.mjs` · `aptcoords.js`(공항 좌표 확장표) · `tools/build-aptcoords.mjs`
