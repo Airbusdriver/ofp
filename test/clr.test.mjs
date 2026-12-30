@@ -11,8 +11,9 @@ test('기준 시각을 넣으면 그 값, 없으면 ETD 기준. 자정을 넘어
 });
 test('DCL이 음성보다 우선. 모르는 공항은 추측하지 않고 직접 넣은 값만 쓴다', () => {
   assert.equal(clrRule('RJTT', etd, null).m, 15); assert.match(clrSrc(clrRule('RJTT', etd, null)), /DCL.*음성은 5분 전/);
-  for (const a of ['ZSPD', 'WIII', 'RCTP']) { const r = clrRule(a, etd, null); assert.ok(r.none); assert.equal(clrTimes(r, etd, ''), null); assert.ok(clrSrc(r)); }
-  assert.equal(clrTimes(clrRule('WIII', etd, null, 25), etd, '').at, etd - 25 * M);
+  for (const a of ['ZSPD', 'LIRF', 'RCTP']) { const r = clrRule(a, etd, null); assert.ok(r.none); assert.equal(clrTimes(r, etd, ''), null); assert.ok(clrSrc(r)); }
+  assert.equal(clrTimes(clrRule('ZSPD', etd, null, 25), etd, '').at, etd - 25 * M);
+  const w = clrRule('WIII', etd, null); assert.equal(clrTimes(w, etd, '').at, etd - 25 * M); assert.match(clrSrc(w), /25분 전.*사용자 지정/); assert.equal(clrRule('WIII', etd, null, 30).m, 30); // 자카르타: 사용자 지정, 직접 고치면 그 값
 });
 test('받은 자료: 비행일에 맞는 판, 바뀐 값 표시, 형식이 틀린 공항만 버림', () => {
   const d = checkClr({ format: 'clr-v1', air: { RKSI: { chk: '2027-01-07', ed: [{ from: '2026-12-23', m: 10, e: 5 }, { from: '2027-01-20', m: 15, e: 5 }] }, VHHH: { chk: '2027-01-07', ed: [{ from: 'x', m: 40 }] }, NZAA: { chk: '2027-01-07', ref: '시동', how: '음성', sec: 'x', ed: [{ from: '2026-11-26', m: 15, e: null }] } } });

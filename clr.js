@@ -24,6 +24,7 @@ export const BASE = {
   RCTP: N('현행 AIP 확인 전 (2024년판은 음성, 시동 5분 전)'),
   NZAA: N('현행 AIP 확인 전 (찾은 자료는 음성, 시동 전 최대 15분)'),
   LIRF: N('현행 AIP 확인 전 (예전 자료는 DCL, EOBT 25분 전)'),
+  WIII: { usr: 25, note: '사용자 지정 2026-12-30, AIP로 확인한 값 아님' }, // usr = ETD 몇 분 전 (사용자 결정)
 };
 
 const num = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
@@ -37,8 +38,8 @@ export function checkClr(d) {
 }
 /** 공항의 규칙. 비행일(t)에 유효한 판을 고른다. 시점을 모르면 {none, note} */
 export function clrRule(icao, t, data, own) {
-  const b = BASE[icao], d = data?.air?.[icao], r = { ...b, ...d };
-  if (!r.ed || !r.ref) return own ? { ref: 'ETD', m: own, e: null, how: '직접 입력', own: true, note: b?.note || '' } : { none: true, note: b?.note || '요청 시점 자료 없음' };
+  const b = BASE[icao], d = data?.air?.[icao], r = { ...b, ...d }, mine = own || b?.usr;
+  if (!r.ed || !r.ref) return mine ? { ref: 'ETD', m: mine, e: null, how: '직접 입력', own: true, usr: mine === b?.usr, note: b?.usr && mine !== b.usr ? '' : b?.note || '' } : { none: true, note: b?.note || '요청 시점 자료 없음' };
   const ed = [...r.ed].sort((x, y) => x.from.localeCompare(y.from)), i = Math.max(0, ed.findLastIndex(x => Date.parse(x.from) <= t));
   return { ref: r.ref, how: r.how, v: r.v, sec: r.sec, note: r.note, hold: r.hold, chk: r.chk, ...ed[i], was: i && ed[i - 1].m !== ed[i].m ? ed[i - 1].m : null };
 }
@@ -51,7 +52,7 @@ export function clrTimes(rule, etd, fix) {
 /** 근거 한 줄 */
 export function clrSrc(r, now = Date.now()) {
   if (r.none) return r.note;
-  if (r.own) return ['직접 입력한 값', r.note].filter(Boolean).join(' · ');
+  if (r.own) return [r.usr ? `ETD ${r.m}분 전` : '직접 입력한 값', r.note].filter(Boolean).join(' · ');
   const old = Math.floor((now - Date.parse(r.chk)) / DAY);
   return [`${r.how} ${r.ref} ${r.m}분 전부터${r.e != null ? ` +${r.e}분까지` : ''}`, r.v != null ? `음성은 ${r.v}분 전` : '', r.note, `AIP ${r.sec} (${r.from}판)`, `확인 ${r.chk}${old > 40 ? ' — 오래됨, AIP 확인 필요' : ''}`,
     r.was != null ? `이전 판은 ${r.was}분 전` : '', r.hold ? 'AIP 문구가 바뀐 듯함, 확인 필요' : ''].filter(Boolean).join(' · ');
