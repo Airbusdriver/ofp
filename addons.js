@@ -5,7 +5,10 @@ import { esc } from './interp.js';
 export const ADDONS = [
   { id: 'rest', tab: '교대 휴식', name: '교대 휴식 플래너', src: './addon/rest/index.html' },
   { id: 'flight', tab: '편명 검색', name: '편명 검색기', src: './addon/flight/index.html' },
+  { id: 'asr', tab: 'ASR', name: 'ASR 초안', src: './addon/asr/index.html' },
 ];
+// ASR 초안 개수 (초안은 도구가 이 기기에 저장한다)
+const drafts = () => { try { return JSON.parse(localStorage.getItem('nf.asr'))?.list?.length || 0; } catch { return 0; } };
 const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 
 // hooks: ofp() → 도구에 넘길 OFP 값(없으면 null), theme() → 화면 모드, onView(보임) → 화면 전환 뒤 처리
@@ -38,6 +41,7 @@ export function initAddons(hooks) {
     home.innerHTML = `<div class="tl-cards">
       <button type="button" class="tl-card" data-id="rest"><b>교대 휴식 플래너</b><span class="tl-sub">${o ? `${esc(o.route)} · 이륙 ${esc(o.to)}Z · 비행 ${hm(o.ft)}` : '이륙시각과 비행시간을 직접 입력'}</span>${bars}<span class="tl-note">${ok ? esc(rest.note) : '휴식 순서와 시간표, WOCL 표시'}</span></button>
       <button type="button" class="tl-card" data-id="flight"><b>편명 검색기</b><span class="tl-sub">편명 숫자만 넣으면 노선 표시</span><span class="tl-eg">예) 411 <b>ICN → AKL</b></span><span class="tl-note">대한항공 기본, 인천·국내 공항 다른 항공사와 직접 추가한 편명 포함</span></button>
+      <button type="button" class="tl-card" data-id="asr"><b>ASR 초안</b><span class="tl-sub">${o ? `${esc(o.flight)} ${esc(o.route)} 값으로 채움` : 'OFP가 없으면 직접 입력'}</span><span class="tl-eg">저장한 초안 <b>${drafts()}</b></span><span class="tl-note">회사 양식 순서로 적고 칸마다 복사</span></button>
     </div>`;
   }
   function draw() {

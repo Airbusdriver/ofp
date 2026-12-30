@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASR 초안</title>
+<script src="../addon.js"></script>
+<style>
+:root{color-scheme:light;--bg:#f4f5f7;--card:#fff;--ink:#15202b;--mut:#5f6b7a;--line:#dde1e6;--edge:#c5ccd4;--soft:#eef1f4;--acc:#1f5fbf;--on:#fff;--ofp:#eaf1fb;--ofpl:#a9c4ec;--warn:#8a5000;--ok:#0a6b42;--okbg:#e3f4ec}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1720;--card:#17212b;--ink:#e6ebf0;--mut:#9aa7b4;--line:#2a3642;--edge:#3b4a59;--soft:#1e2a35;--acc:#6ea8ff;--on:#0b1320;--ofp:#1b2f4b;--ofpl:#3d6296;--warn:#f0b34a;--ok:#4cc98f;--okbg:#123326}
+:root[data-theme=night]{color-scheme:dark;--bg:#000;--card:#0b0b0b;--ink:#e05a48;--mut:#c65444;--line:#3a1a16;--edge:#5a2a22;--soft:#140806;--acc:#e05a48;--on:#000;--ofp:#2a120e;--ofpl:#8a3a30;--warn:#ff8a66;--ok:#ff8a66;--okbg:#24100c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:980px;margin:0 auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 40px);display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:22px}h2{margin:0;font-size:19px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.end{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.note{font-size:14px;color:var(--mut);line-height:1.45}.warn{font-size:14px;color:var(--warn);line-height:1.45}
+button{font:inherit;font-weight:600;min-height:46px;padding:0 16px;border-radius:9px;border:1px solid var(--edge);background:var(--soft);color:var(--ink);cursor:pointer}
+button.on{background:var(--acc);border-color:var(--acc);color:var(--on)}button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.row{display:grid;gap:12px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.f{display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:20px;font-weight:600;color:var(--mut)}
+.f :is(input,select,textarea){font:inherit;font-size:16px;font-weight:400;color:var(--ink);width:100%;height:46px;padding:0 12px;border:1px solid var(--edge);border-radius:8px;background:var(--card)}
+.f textarea{height:auto;padding:11px 12px;line-height:1.5;resize:vertical}.f ::placeholder{color:var(--mut);opacity:.85}
+.f :is(input,select).o{background:var(--ofp);border-color:var(--ofpl);font-weight:600}
+.w{position:relative;display:block}.w.back input{padding-right:46px}
+.w .rs{position:absolute;right:1px;top:1px;width:44px;height:44px;min-height:0;padding:0;border:0;background:none;color:var(--acc);display:none;place-items:center}.w.back .rs{display:grid}
+.u{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:8px}
+.g{display:flex;gap:6px}.g button{flex:1;padding:0 6px}
+.fold{padding:0;gap:0}.fold>button{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;border:0;background:none;text-align:left}
+.fold b{font-size:19px}.fold .note{margin-left:auto;font-weight:400}.fold .tg{color:var(--acc);width:44px;text-align:right}
+.fold .in{padding:0 16px 16px;display:flex;flex-direction:column;gap:14px}
+.cp{display:grid;grid-template-columns:150px minmax(0,1fr) 112px;gap:12px;align-items:center;padding:7px 16px;border-top:1px solid var(--line)}
+.cp span{color:var(--mut);font-size:14px}.cp div{font-size:16px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.cp button{min-height:44px;padding:0 6px}
+.cp button.ok{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.list{padding:0;gap:0}.list h2{padding:14px 16px}
+.dr{display:flex;align-items:center;gap:8px;padding:9px 16px;border-top:1px solid var(--line)}.dr div{flex:1;overflow-wrap:anywhere}
+@media(max-width:640px){.row{grid-template-columns:repeat(min(var(--n),2),minmax(0,1fr))}.row.one{grid-template-columns:minmax(0,1fr)}.cp{grid-template-columns:96px minmax(0,1fr) 96px}.end{margin-left:0}}
+@media print{button{display:none!important}.fold>button{display:flex!important}.tg{display:none}.sec{break-inside:avoid;border-color:#999}}
+</style>
+</head>
+<body><div class="wrap" id="app"></div>
+<script type="module">
+import { autoOf, valOf, isBlank, readTime } from './calc.js';
+
+/* 회사 양식 순서. [키, 이름, 안내, 필수] */
+const FLIGHT = [
+  [['date', '출발일자 (UTC)', 'YYYY-MM-DD', 1], ['flt', '비행편명', 'KE', 1], ['reg', '등록 부호', 'HL', 1]],
+  [['type', '항공기 형식', '', 1], ['dep', '출발공항', '', 1], ['dest', '도착공항', '', 1], ['divert', '회항공항', '없으면 비움']],
+  [['std', 'STD', 'HHMM'], ['sta', 'STA', 'HHMM'], ['atd', 'ATD', 'HHMM'], ['ata', 'ATA', 'HHMM'], ['delay', 'Delay', '']],
+  [['seat', '좌석수 (F/C/V/Y)', ''], ['pax', '탑승자 (F/C/V/Y)', '']],
+  [['pf', 'PF', '이름 (사번)'], ['pm', 'PM', '이름 (사번)']],
+];
+const EVENT = [
+  [['pos', '발생 위치', '']],
+  [['apt', '발생 공항', ''], ['rwy', 'Runway', '예: 33L'], ['time', '발생 시간 (UTC)', 'MM-DD HHMM'], ['phase', '비행단계', '직접 입력']],
+];
+const WX = [
+  [['met', 'Met', '직접 입력']],
+  [['wdir', 'Wind 방향', ''], ['wspd', 'Wind 속도 (kts)', ''], ['gust', 'Gust (kts)', '']],
+  [['vis', 'Visibility', ''], ['cloud', 'Cloud', '직접 입력'], ['temp', 'Temp (℃)', '']],
+  [['qnh', 'Altimeter', ''], ['qnhU', 'Altimeter 단위', '직접 입력']],
+  [['sig', 'Significant Weather', '직접 입력 (여러 개면 쉼표로)']],
+];
+const UNITS = { altU: ['Unknown', 'FT', 'FL'], spdU: ['Unknown', 'KIAS', 'MACH'] };
+const BIRD = [['bSize', 'Size of Bird', ['Medium', 'Large', 'Small']], ['bSeen', 'Number Seen', ['More', '11-100', '2-10', '1']], ['bStruck', 'Number Struck', ['More', '11-100', '2-10', '1']], ['bTime', 'Time', ['낮', '황혼', '새벽', '밤']], ['bLight', 'Landing Light', ['Yes', 'No']], ['bWarn', 'Pilot Warned of Birds', ['On', 'Off']]];
+const WXK = WX.flat().map(x => x[0]), BDK = ['bType', ...BIRD.map(x => x[0]), 'bPoint', 'bDesc'];
+/* 옮기기 화면: 회사 양식 순서. 끝 글자 p = 회사 화면에서 골라야 하는 칸 */
+const COPY = [
+  ['비행정보', [['date', '출발일자 (UTC)', 'p'], ['flt', '비행편명'], ['reg', '등록 부호'], ['type', '항공기 형식', 'p'], ['dep', '출발공항'], ['dest', '도착공항'], ['divert', '회항공항'], ['std', 'STD', 'p'], ['sta', 'STA', 'p'], ['atd', 'ATD', 'p'], ['ata', 'ATA', 'p'], ['delay', 'Delay'], ['seat', '좌석수 (F/C/V/Y)'], ['pax', '탑승자 (F/C/V/Y)'], ['pf', 'PF'], ['pm', 'PM']]],
+  ['이벤트', [['pos', '발생 위치'], ['apt', '발생 공항'], ['rwy', 'Runway'], ['time', '발생 시간 (UTC)', 'p'], ['phase', '비행단계', 'p'], ['alt', 'Altitude'], ['altU', 'Altitude 단위', 'p'], ['spd', 'Speed'], ['spdU', 'Speed 단위', 'p'], ['title', '제목'], ['body', '내용']]],
+  ['날씨', [['met', 'Met', 'p'], ['wdir', 'Wind 방향'], ['wspd', 'Wind 속도 (kts)'], ['gust', 'Gust (kts)'], ['vis', 'Visibility'], ['cloud', 'Cloud', 'p'], ['temp', 'Temp (℃)'], ['qnh', 'Altimeter'], ['qnhU', 'Altimeter 단위', 'p'], ['sig', 'Significant Weather', 'p']]],
+  ['조류충돌', [['bType', 'Type of Birds'], ...BIRD.map(([k, l]) => [k, l, 'p']), ['bPoint', 'Impact Point'], ['bDesc', 'Describe: Damage, Injuries and other information']]],
+];
+const NEED = [...FLIGHT.flat().filter(x => x[3]).map(x => [x[0], x[1]]), ['title', '제목']];
+
+const app = document.getElementById('app'), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const KEY = 'nf.asr', z = t => new Date(t).toISOString().slice(11, 16).replace(':', '') + 'Z';
+let db = { cur: null, seen: null, list: [] }, D, view = 'form', open = {}, saved = '', sure = null, live = null;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.list)) db = { cur: s.cur ?? null, seen: s.seen ?? null, list: s.list.filter(x => x && x.id && x.edit && typeof x.edit === 'object') }; } catch { }
+
+const fresh = o => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), man: false, now: null, edit: {}, done: {}, ofp: o || null });
+// 초안은 이 기기 안에만 저장한다. 빈 초안은 남기지 않는다
+function save(touch) {
+  if (touch) D.at = Date.now();
+  db.list = db.list.filter(x => x.id !== D.id); if (!isBlank(D)) db.list.unshift(D);
+  db.cur = isBlank(D) ? null : D.id;
+  try { localStorage.setItem(KEY, JSON.stringify(db)); saved = isBlank(D) ? '' : `이 기기에 저장됨 ${z(D.at)}`; } catch { saved = '저장하지 못했습니다. 저장 공간을 확인하세요.'; }
+  const s = document.getElementById('saved'); if (s) s.textContent = saved;
+}
+D = db.list.find(x => x.id === db.cur) || fresh(null);
+
+const RS = '<button type="button" class="rs" data-rs aria-label="OFP 값으로 되돌리기" title="OFP 값으로 되돌리기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5v5h5"/><path d="M4.5 10a8 8 0 1 1-.5 4"/></svg></button>';
+const inp = ([k, l, ph], extra = '') => `<span class="w"><input data-k="${k}" placeholder="${esc(ph)}" autocomplete="off" autocorrect="off" ${extra}>${RS}</span>`;
+const field = x => `<label class="f"><span>${x[1]}${x[3] ? ' *' : ''}</span>${inp(x)}</label>`;
+const rows = R => R.map(r => `<div class="row${r.length === 2 ? ' one' : ''}" style="--n:${r.length}">${r.map(field).join('')}</div>`).join('');
+const unit = (k, l, mode) => `<div class="f"><span>${l}</span><div class="u">${inp([k, l, ''], `aria-label="${l} 값" inputmode="${mode}"`)}<select data-k="${k}U" aria-label="${l} 단위"><option value="">선택</option>${UNITS[k + 'U'].map(o => `<option>${o}</option>`).join('')}</select></div></div>`;
+const foldBox = (id, t, h) => `<section class="sec fold"><button type="button" data-fold="${id}" aria-expanded="${!!open[id]}"><b>${t}</b><span class="note" data-sum="${id}"></span><span class="tg">${open[id] ? '접기' : '펴기'}</span></button><div class="in"${open[id] ? '' : ' hidden'}>${h}</div></section>`;
+
+function form() {
+  app.innerHTML = `<div class="bar"><h1>ASR 초안</h1><span class="note" id="saved" role="status">${esc(saved)}</span><div class="end"><button type="button" data-go="list">저장한 초안 <span id="cnt"></span></button><button type="button" class="on" data-go="copy">회사 양식에 옮기기</button></div></div>
+  <div class="bar"><div class="g" role="group" aria-label="채우는 방법" style="width:330px"><button type="button" data-man="0">OFP 값으로 채우기</button><button type="button" data-man="1">직접 입력</button></div><span class="note" id="how" style="flex:1 1 300px"></span></div>
+  <section class="sec"><h2>비행정보</h2>${rows(FLIGHT)}<div class="warn" id="sked">STD·STA는 OFP의 ETD·ETA입니다. 스케줄 시각과 다르면 고치세요.</div></section>
+  <section class="sec"><div class="head"><h2>이벤트</h2><button type="button" class="on" data-now>지금 시각으로 채우기</button></div><div class="warn" id="evn" role="status"></div>${rows(EVENT)}
+    <div class="row one" style="--n:2">${unit('alt', 'Altitude', 'numeric')}${unit('spd', 'Speed', 'decimal')}</div>
+    <label class="f"><span>제목 *</span>${inp(['title', '제목', ''])}</label><label class="f"><span>내용</span><textarea data-k="body" rows="6" placeholder="상황, 조치, 결과"></textarea></label></section>
+  ${foldBox('wx', '날씨', rows(WX))}
+  ${foldBox('bd', '조류충돌', `${field(['bType', 'Type of Birds', ''])}<div class="row one" style="--n:2">${BIRD.map(([k, l, o]) => `<div class="f"><span>${l}</span><div class="g" role="group" aria-label="${l}">${o.map(t => `<button type="button" data-pick="${k}" data-v="${t}">${t}</button>`).join('')}</div></div>`).join('')}</div>${field(['bPoint', 'Impact Point', ''])}<label class="f"><span>Describe: Damage, Injuries and other information</span><textarea data-k="bDesc" rows="3"></textarea></label>`)}
+  <div class="note">이름과 사번을 포함한 초안은 이 기기에만 저장하고 밖으로 보내지 않습니다.</div>`;
+  paint();
+}
+// 글자를 넣는 동안에는 칸을 다시 만들지 않고 값과 색만 바꾼다
+function paint() {
+  const a = autoOf(D), $ = id => document.getElementById(id);
+  for (const e of app.querySelectorAll('[data-k]')) {
+    const k = e.dataset.k, v = String(valOf(D, a, k)), auto = k in a && v === a[k];
+    if (e.value !== v) e.value = v;
+    e.classList.toggle('o', auto); e.closest('.w')?.classList.toggle('back', k in a && !auto || k === 'alt' && 'alt' in a && 'altU' in D.edit && D.edit.altU !== a.altU);
+  }
+  for (const b of app.querySelectorAll('[data-pick]')) { const on = D.edit[b.dataset.pick] === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  for (const b of app.querySelectorAll('[data-man]')) { const on = +b.dataset.man === +(D.man || !D.ofp); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = b.dataset.man === '0' && !D.ofp; }
+  for (const [id, K] of [['wx', WXK], ['bd', BDK]]) { const n = K.filter(k => String(D.edit[k] || '').trim()).length; app.querySelector(`[data-sum=${id}]`).textContent = n ? `${n}칸 입력함` : '비어 있음'; }
+  $('how').textContent = !D.ofp ? '열린 OFP가 없어 직접 입력합니다. OFP를 열면 새 초안에 값을 채웁니다.' : D.man ? 'OFP 값을 비우고 모두 직접 적습니다. 직접 적은 값은 방법을 바꿔도 남습니다.' : `색칠된 칸이 OFP 값입니다(${D.ofp.label}). 바로 고칠 수 있고, 화살표를 누르면 OFP 값으로 돌아갑니다.`;
+  $('sked').hidden = !(a.std && valOf(D, a, 'std') === a.std || a.sta && valOf(D, a, 'sta') === a.sta);
+  const t = String(valOf(D, a, 'time')), ref = D.ofp?.takeoff ?? D.ofp?.ref;
+  $('evn').textContent = D.man || !D.ofp || !t ? '' : D.ofp.takeoff == null ? 'OFP 화면에서 이륙시간을 넣으면 발생 위치와 고도도 채웁니다.' : readTime(t, ref) == null ? '발생 시간을 읽지 못해 위치와 고도를 채우지 않았습니다. 예: 12-30 0812' : a.pos ? '색칠된 위치와 고도는 OFP 계획으로 추정한 값입니다. 실제와 다르면 고치세요.' : '비행 중 시각이 아니어서 위치와 고도를 채우지 않았습니다.';
+  $('evn').hidden = !$('evn').textContent;
+  $('cnt').textContent = db.list.length;
+}
+
+// 회사 양식의 편명·등록부호 칸은 KE·HL이 앞에 따로 있고, 공항은 IATA로 옮긴다
+const forCopy = (k, v) => k === 'flt' ? v.replace(/^KE\s*(?=\d)/i, '') : k === 'reg' ? v.replace(/^HL\s*(?=\d)/i, '') : ['dep', 'dest'].includes(k) ? v.replace(/^[A-Z]{4} \/ (?=[A-Z]{3}$)/, '') : v;
+const copyRows = () => { const a = autoOf(D); return COPY.map(([t, R]) => [t, R.map(([k, l, p]) => ({ k, l, p, v: forCopy(k, String(valOf(D, a, k)).trim()) })).filter(x => x.v)]).filter(x => x[1].length); };
+function copyView() {
+  const C = copyRows(), all = C.flatMap(x => x[1]), a = autoOf(D), miss = NEED.filter(([k]) => !String(valOf(D, a, k)).trim()).map(x => x[1]), next = all.find(x => D.done[x.k] !== x.v);
+  app.innerHTML = `<div class="bar"><button type="button" data-go="form">초안으로</button><h1>회사 양식에 옮기기</h1><b class="end" role="status">${all.filter(x => D.done[x.k] === x.v).length} / ${all.length} 옮김</b></div>
+  <div class="note">회사 양식과 같은 순서입니다. '복사'한 뒤 회사 화면에서 '일반 텍스트로 붙여넣기'를 하세요. '고르기'는 회사 화면에서 직접 고르는 칸이고, 고른 뒤 누르면 표시됩니다. 빈 칸은 보이지 않습니다.</div>
+  ${miss.length ? `<div class="warn">필수 칸이 비어 있습니다: ${miss.join(', ')}</div>` : ''}<div class="warn" id="cpe" role="alert" hidden></div>
+  ${C.map(([t, R]) => `<section class="sec list"><h2>${t}</h2>${R.map(x => { const ok = D.done[x.k] === x.v; return `<div class="cp"><span>${esc(x.l)}</span><div>${esc(x.v)}</div><button type="button" data-cp="${x.k}" class="${ok ? 'ok' : x === next ? 'on' : ''}">${ok ? (x.p ? '골랐음' : '복사함') : x.p ? '고르기' : '복사'}</button></div>`; }).join('')}</section>`).join('')}
+  <div class="row one" style="--n:2"><button type="button" data-all>전체를 글로 복사</button><button type="button" data-del="${D.id}">${sure === D.id ? '한 번 더 누르면 지웁니다' : '제출 끝, 초안 지우기'}</button></div>`;
+}
+function listView() {
+  app.innerHTML = `<div class="bar"><button type="button" data-go="form">초안으로</button><h1>저장한 초안</h1><div class="end"><button type="button" class="on" data-new>새 초안</button></div></div>
+  <section class="sec list">${db.list.length ? db.list.map(x => { const a = autoOf(x); return `<div class="dr"><div><b>${esc(valOf(x, a, 'title') || '제목 없음')}</b><br><span class="note">${esc([valOf(x, a, 'date'), valOf(x, a, 'flt'), x.id === D.id ? '지금 보는 초안' : ''].filter(Boolean).join(' · '))}</span></div><button type="button" data-open="${esc(x.id)}">열기</button><button type="button" data-del="${esc(x.id)}">${sure === x.id ? '한 번 더' : '지우기'}</button></div>`; }).join('') : '<div class="dr"><span class="note">저장한 초안이 없습니다.</span></div>'}</section>
+  <div class="note">지운 초안은 되살릴 수 없습니다.</div>`;
+}
+function go(v, top) { view = v; ({ form, copy: copyView, list: listView })[v](); if (top) scrollTo(0, 0); }
+
+async function toClip(s) {
+  try { await navigator.clipboard.writeText(s); return true; } catch { }
+  const t = document.createElement('textarea'); t.value = s; t.style.cssText = 'position:fixed;top:0;opacity:0;font-size:16px'; document.body.append(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch { } t.remove(); return ok;
+}
+const cpErr = () => { const e = document.getElementById('cpe'); e.hidden = false; e.textContent = '복사하지 못했습니다. 글자를 길게 눌러 직접 복사하세요.'; e.scrollIntoView({ block: 'center' }); };
+
+app.addEventListener('input', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  const a = autoOf(D), v = e.target.value;
+  if (v === '' && !(k in a)) delete D.edit[k]; else D.edit[k] = v;
+  save(true); paint();
+});
+app.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
+  if (!('del' in s)) sure = null;
+  if ('rs' in s) { e.preventDefault(); const k = b.closest('.w').querySelector('[data-k]').dataset.k; delete D.edit[k]; if (k === 'alt') delete D.edit.altU; save(true); paint(); }
+  else if ('go' in s) go(s.go, true);
+  else if ('man' in s) { D.man = s.man === '1'; save(false); paint(); }
+  else if ('now' in s) { // 새 시각을 기록하면 위치·고도도 그 시각의 값으로 바꾼다
+    const t = Date.now();
+    if (D.man || !D.ofp) D.edit.time = autoOf({ man: false, now: t, edit: {} }).time; else { D.now = t; for (const k of ['time', 'pos', 'alt', 'altU']) delete D.edit[k]; }
+    save(true); paint();
+  }
+  else if ('fold' in s) { const on = open[s.fold] = !open[s.fold]; b.setAttribute('aria-expanded', on); b.nextElementSibling.hidden = !on; b.querySelector('.tg').textContent = on ? '접기' : '펴기'; }
+  else if ('pick' in s) { if (D.edit[s.pick] === s.v) delete D.edit[s.pick]; else D.edit[s.pick] = s.v; save(true); paint(); }
+  else if ('cp' in s) {
+    const x = copyRows().flatMap(r => r[1]).find(r => r.k === s.cp); if (!x) return;
+    if (x.p && D.done[x.k] === x.v) delete D.done[x.k]; // 고르는 칸은 다시 누르면 표시를 지운다
+    else { if (!x.p && !await toClip(x.v)) return cpErr(); D.done[x.k] = x.v; }
+    save(false); go('copy');
+  }
+  else if ('all' in s) { const ok = await toClip(copyRows().map(([t, R]) => `[${t}]\n${R.map(x => `${x.l}: ${x.v}`).join('\n')}`).join('\n\n')); if (ok) b.textContent = '전체 복사함'; else cpErr(); }
+  else if ('del' in s) {
+    if (sure !== s.del) { sure = s.del; return go(view); }
+    sure = null; const mine = s.del === D.id; db.list = db.list.filter(x => x.id !== s.del); if (mine) D = fresh(live);
+    save(false); go(mine && view === 'copy' ? 'form' : view, view === 'copy');
+  }
+  else if ('open' in s) { D = db.list.find(x => x.id === s.open) || D; adopt(); save(false); go('form', true); }
+  else if ('new' in s) { D = fresh(live); open = {}; save(false); go('form', true); }
+});
+// 같은 비행의 초안이면 열린 OFP의 값(이륙시간 등)으로 갱신한다. 다른 비행의 초안은 건드리지 않는다
+function adopt() { if (live && D.ofp?.key === live.key) D.ofp = live; }
+nfAddon.onOfp(o => {
+  live = o?.asr || null;
+  if (live) {
+    if (isBlank(D)) D.ofp = live;
+    if (db.seen !== live.key) { db.seen = live.key; if (view !== 'form') go('form', true); D = db.list.find(x => x.ofp?.key === live.key) || (isBlank(D) ? D : fresh(live)); } // 새 OFP를 열면 그 비행의 초안으로
+    adopt();
+  } else if (isBlank(D)) D.ofp = null;
+  save(false); if (view === 'form' && app.firstChild) paint(); else go(view);
+});
+save(false); go('form');
+</script>
+</body>
+</html>
