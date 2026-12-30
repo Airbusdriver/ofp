@@ -147,6 +147,28 @@ await step('도구: 휴식 플래너·편명 검색기가 열린다', async () =
   await f.click('#addbox summary'); await f.fill('#apfx', '아시아나'); await f.fill('#anum', '9999'); await f.fill('#aroute', 'ICN-NRT'); await f.click('#addbtn'); assert.match(await f.innerText('#mine'), /OZ 9999/);
   assert.deepEqual(errs, []); await c.close();
 });
+await step('ASR: OFP로 채움, 고침·되돌리기, 직접 입력, 단위, 접기, 저장 유지, 옮기기, 다른 비행, 지우기', async () => {
+  const { c, g, errs } = await open(); await g.fill('#tko', '0100'); await g.press('#tko', 'Enter'); await g.evaluate(() => document.querySelector('#tko').blur()); await g.waitForTimeout(300);
+  const enter = async () => { await g.click('#viewSeg [data-view=addons]'); await g.click('.tl-nav [data-id=asr]'); let f; for (let i = 0; i < 50 && !(f = g.frames().find(x => x.url().includes('/addon/asr/'))); i++) await g.waitForTimeout(100); await f.waitForSelector('[data-k=reg]'); return f; };
+  let f = await enter(); const val = k => f.inputValue(`[data-k=${k}]`), wait = (k, v) => f.waitForFunction(([k, v]) => document.querySelector(`[data-k=${k}]`).value === v, [k, v]);
+  await wait('reg', 'HL0000'); assert.deepEqual([await val('date'), await val('flt'), await val('dest'), await val('std'), await val('pax')], ['2030-01-15', 'KE9901', 'WIII / CGK', '0100', '0/20/0/200']);
+  await f.fill('[data-k=std]', '0055'); assert.ok(await f.isVisible('label:has([data-k=std]) .rs')); await f.click('label:has([data-k=std]) .rs'); assert.equal(await val('std'), '0100');
+  await f.fill('[data-k=time]', '01-15 0215'); assert.match(await val('pos'), /^DEMOA → DEMOB, DEMOA에서 \d+NM$/); assert.deepEqual([await val('alt'), await val('altU')], ['350', 'FL']);
+  await f.selectOption('[data-k=altU]', 'FT'); await f.click('.w:has([data-k=alt]) .rs'); assert.equal(await val('altU'), 'FL');
+  assert.deepEqual(await f.$$eval('[data-k=spdU] option', x => x.map(o => o.textContent)), ['선택', 'Unknown', 'KIAS', 'MACH']); await f.fill('[data-k=spd]', '0.85'); await f.selectOption('[data-k=spdU]', 'MACH');
+  await f.click('[data-man="1"]'); assert.deepEqual([await val('reg'), await val('pos'), await val('spd')], ['', '', '0.85']); await f.click('[data-man="0"]'); assert.equal(await val('reg'), 'HL0000');
+  assert.ok(!await f.isVisible('[data-k=wdir]')); await f.click('[data-fold=wx]'); await f.fill('[data-k=wdir]', '270'); await f.click('[data-fold=wx]'); assert.match(await f.innerText('[data-fold=wx]'), /1칸 입력함/);
+  await f.click('[data-fold=bd]'); await f.click('[data-pick=bSize][data-v=Large]'); assert.match(await f.innerText('[data-fold=bd]'), /1칸 입력함/);
+  await f.fill('[data-k=title]', '가상 제목 <b>'); await f.fill('[data-k=body]', '첫 줄\n둘째 줄'); assert.match(await f.innerText('#saved'), /저장됨/);
+  await g.reload(); await g.setInputFiles('#file', pdf); await g.waitForSelector('#tabs button'); f = await enter(); await wait('title', '가상 제목 <b>'); assert.equal(await val('spdU'), 'MACH'); // 새로고침해도 유지
+  await f.evaluate(() => { window.__cp = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async s => { window.__cp.push(s); } }, configurable: true }); });
+  await f.click('[data-go=copy]'); for (const k of ['flt', 'reg', 'dep', 'title', 'body']) await f.click(`[data-cp=${k}]`); assert.deepEqual(await f.evaluate(() => window.__cp), ['9901', '0000', 'ICN', '가상 제목 <b>', '첫 줄\n둘째 줄']);
+  await f.click('[data-cp=type]'); assert.equal(await f.innerText('[data-cp=type]'), '골랐음'); assert.match(await f.innerText('.bar'), /6 \/ \d+ 옮김/); assert.ok(!await f.$('[data-cp=atd]'));
+  await g.setInputFiles('#file', { ...pdf, buffer: makePdf(DEMO.replaceAll('KAL9901', 'KAL9902')) }); await g.waitForFunction(() => /KAL9902/.test(document.querySelector('.flt').innerText)); f = await enter(); await wait('flt', 'KE9902'); assert.equal(await val('title'), ''); assert.equal(await f.innerText('#cnt'), '1'); // 다른 비행은 새 초안, 이전 초안은 목록에
+  await f.click('[data-go=list]'); await f.click('[data-open]'); assert.equal(await val('flt'), 'KE9901');
+  await f.click('[data-go=copy]'); await f.click('[data-del]'); assert.match(await f.innerText('[data-del]'), /한 번 더/); await f.click('[data-del]'); assert.equal(await val('title'), ''); assert.equal(await f.innerText('#cnt'), '0');
+  assert.ok(!/가상 제목/.test(await g.evaluate(() => localStorage.getItem('nf.asr')))); assert.deepEqual(errs, []); await c.close();
+});
 await step('COMPANY RADIO: 정보줄에 출발·도착 주파수와 콜사인', async () => {
   const { c, g, errs } = await open(), t = (await g.$$eval('.cofreq .cfl', x => x.map(e => e.innerText.replace(/\s+/g, ' ').trim())));
   assert.deepEqual(t, ['출발 RKSI CO RADIO 130.99 DEMO DEPARTURE/DISPATCH', '도착 WIII CO RADIO 131.990 DEMO HANDLING']);
