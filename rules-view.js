@@ -18,7 +18,15 @@ export function rulesBar(s, now = Date.now()) {
   return `<span class="note">${s.st === 'load' ? '받는 중…' : [s.err, ago].filter(Boolean).map(esc).join(' · ')}</span> <button type="button" class="mini noprint" data-rl="get"${s.st === 'load' ? ' disabled' : ''}>새로 받기</button>`;
 }
 
-function valid(p) {
+/** 두 판이 함께 있을 때: 비행일로 고른 판과 다른 판의 시행 시각 */
+function editions(p) {
+  if (!(p.a.eds?.length > 1)) return '';
+  const at = x => { const f = Date.parse(x.from), kst = new Date(f + 9 * 3600000); return `${day(f)} ${hm(f)}${p.a.cc === 'KR' ? ` (한국 ${kst.getUTCMonth() + 1}/${kst.getUTCDate()} ${hm(+kst).slice(0, 4)})` : ''}`; };
+  const i = p.a.eds.findIndex(x => x.on), n = p.a.eds[i + 1];
+  return `<div class="rl-ed note">${p.t != null ? '비행일에 맞는 판을 골랐습니다' : '비행일을 읽지 못해 지금 판을 보여줍니다'}. ${n ? `${at(n)}부터 새 판으로 바뀝니다.` : `${at(p.a.eds[i])}부터 시행되는 새 판입니다.`}</div>`;
+}
+function valid(p) { return validBox(p) + editions(p); }
+function validBox(p) {
   const a = p.a, r = `${day(a.from)} – ${day(Date.parse(a.to) - 60000)}`, t = p.t != null ? `${p.role} ${day(p.t)} ${hm(p.t)}` : '';
   if (p.v === 'ok') return `<div class="rl-ok"><b>유효한 AIP</b> <span>${r}</span></div>`;
   if (p.v === 'edge') return `<div class="rl-warn" role="alert"><b>AIP 판이 바뀌는 날입니다</b><span>이 자료는 ${r} 판입니다. ${esc(t)}에 새 판이 시행 중인지 확인하세요.</span></div>`;
@@ -68,10 +76,10 @@ function koBody(st, k) {
 function jeppFold(ui, st, jd, t) {
   if (!st || !st.pages.length) return '';
   const late = t != null && t > Date.parse(jd.made) + 28 * 86400000, k = koState(st), old = !!k && (k.pages.size > 0 || k.gone.length > 0);
-  const body = `<div class="rl-r note">${esc(jd.src || '')} · ${esc(jd.made)} 자료 · 매뉴얼 전체 개정 번호는 없고 쪽마다 개정일이 다릅니다. ${k ? '' : '표는 글자 순서가 섞일 수 있어 그림이나 원본 쪽에서 확인하세요.'}${st.cmp.length ? '' : ' 이 나라는 아직 AIP와 대조하지 않았습니다.'}</div>`
+  const body = `<div class="rl-r note">${esc(jd.src || '')} · ${esc(jd.made)} 자료 · 매뉴얼 전체 개정 번호는 없고 쪽마다 개정일이 다릅니다. ${k ? '' : '<b>이 나라의 한글 번역은 아직 없습니다.</b> 쪽을 펼치면 원본 그림이 나옵니다.'}${st.cmp.length ? '' : ' 이 나라는 아직 AIP와 대조하지 않았습니다.'}</div>`
     + (late ? '<div class="rl-r rl-late">비행일이 이 자료를 받은 날에서 28일 넘게 지났습니다. 그 사이 개정됐을 수 있습니다.</div>' : '')
     + (k ? koBody(st, k) : '')
-    + st.pages.map(p => { const id = `jp${p.p}`, o = ui.fold.has(id); return `<div class="rl-jp"><button type="button" class="rl-h" data-rlf="${id}" aria-expanded="${o}"><b>${esc(p.l)}</b><span class="note">${esc(jrev(p))} · 원본 ${p.p}쪽</span>${k?.pages.has(p.l) ? OLD : ''}<span class="rl-more">${o ? '접기' : '펼치기'}</span></button><div class="rl-fb"${o ? '' : ' hidden'}><div class="rl-im" data-jimg="${p.p}"></div>${p.t ? `<div lang="en" class="rl-src rl-raw"${k ? ' hidden data-alt' : ''}>${esc(p.t)}</div>` : '<div class="rl-r note">이 쪽은 PDF에서 글자를 읽을 수 없어 그림으로만 보여줍니다.</div>'}</div></div>`; }).join('');
+    + st.pages.map(p => { const id = `jp${p.p}`, o = ui.fold.has(id); return `<div class="rl-jp"><button type="button" class="rl-h" data-rlf="${id}" aria-expanded="${o}"><b>${esc(p.l)}</b><span class="note">${esc(jrev(p))} · 원본 ${p.p}쪽</span>${k?.pages.has(p.l) ? OLD : ''}<span class="rl-more">${o ? '접기' : '펼치기'}</span></button><div class="rl-fb"${o ? '' : ' hidden'}><div class="rl-im" data-jimg="${p.p}"></div>${p.t ? `<div lang="en" class="rl-src rl-raw" hidden data-alt>${esc(p.t)}</div>` : '<div class="rl-r note">이 쪽은 PDF에서 글자를 읽을 수 없어 그림으로만 보여줍니다.</div>'}</div></div>`; }).join('');
   return fold(ui, 'jepp', `Jeppesen ${k ? '한글 번역' : '원문'} · ${st.name}`, [k ? `${st.ko.secs.length}개 주제` : '', `${k ? '원문 ' : ''}${st.pages.length}쪽`, old ? '다시 번역 필요' : '', late ? '개정 확인' : ''].filter(Boolean).join(' · '), body);
 }
 
@@ -105,7 +113,7 @@ export function bindRules(el, ui, hooks) {
   const pics = () => { for (const x of el.querySelectorAll('[data-jimg]')) { // 펼친 쪽의 그림만 읽는다
     if (x.closest('[hidden]') || x.dataset.on) continue; x.dataset.on = 1;
     const alt = () => { const y = x.parentElement.querySelector('[data-alt]'); if (y) y.hidden = false; }; // 번역이 있으면 글자는 숨긴다. 그림이 없을 때만 보여준다
-    hooks.img(x.dataset.jimg).then(b => { if (!b || !/^[A-Za-z0-9+/=]+$/.test(b)) alt(); else x.innerHTML = `<img alt="원본 ${x.dataset.jimg}쪽" src="data:image/png;base64,${b}">`; }).catch(e => { x.textContent = '쪽 그림을 읽지 못했습니다.'; alt(); console.warn('쪽 그림 읽기 실패', e); });
+    hooks.img(x.dataset.jimg).then(b => { if (!b || !/^[A-Za-z0-9+/=]+$/.test(b)) alt(); else x.innerHTML = `<img alt="원본 ${x.dataset.jimg}쪽" src="data:image/${b.startsWith('UklG') ? 'webp' : 'png'};base64,${b}">`; }).catch(e => { x.textContent = '쪽 그림을 읽지 못했습니다.'; alt(); console.warn('쪽 그림 읽기 실패', e); });
   } };
   pics();
   el.onclick = e => {
