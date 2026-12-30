@@ -67,7 +67,7 @@ def build(cc,at,src):
         secs[-1]['i'].append(x)
         for i in ids: used.setdefault(i,[]).append((x,'t' in m[1],lv,secs[-1]['h']))
     for i,(l,q) in enumerate(B,1):
-        q=re.sub(r'©.*?RESERVED\.','',q).strip()
+        q=re.sub(r'©.*?(?:RESERVED\.|$)','',q).strip()
         if not q: continue
         if AUTO.match(q): continue
         if i in skip:
