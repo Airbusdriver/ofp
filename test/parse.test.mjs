@@ -14,6 +14,7 @@ import { parseEdto } from '../edto.js';
 import { parseCont3 } from '../cont3.js';
 import { compareRoutes } from '../route.js';
 import { parseRegCheck } from '../regcheck.js';
+import { parseCoFreq, splitRadio, renderCoFreq } from '../cofreq.js';
 import { parseBrief } from '../brief.js';
 import { acftInfo } from '../acft.js';
 import { parseSecy, levelFor } from '../secy.js';
@@ -179,4 +180,21 @@ test('ATIS: 요청 공항·고르기·오래된 자료·수신 오류', () => {
   const s = { key: 'k', rows, st: '', err: '', at: t0 }, h = atisHtml(s, 'RKSI', 'dep', t0); eq(h.split('지난 ATIS').length, 2); assert.ok(h.includes('&lt;b&gt;') && !h.includes('<b>TEST'));
   assert.match(atisHtml(s, 'WSSS', 'arr', t0), /수신 오류/); assert.match(atisHtml(s, 'RJAA', 'arr', t0), /ATIS 없음/);
   eq(mergeRows(rows, [], ['RKSI'], t0).some(r => r.a === 'RKSI'), false); eq(mergeRows(rows, [], [], t0 + 25 * 3600000).length, 0); assert.throws(() => cleanRows({}));
+});
+
+test('COMPANY RADIO: 출발·도착 공항의 주파수와 콜사인', () => {
+  const cf = r => parseCoFreq(r.T, r.ofp, r.notams), brief = r => cf(r).map(a => [a.lbl, a.icao, a.radio && a.radio.list]);
+  const want = [['출발', 'RKSI', [{ freq: '130.99', call: 'DEMO DEPARTURE/DISPATCH' }]], ['도착', 'WIII', [{ freq: '131.990', call: 'DEMO HANDLING' }]]];
+  deep(brief(R), want); deep(brief(parse(DEMO_KE)), want);
+  // 줄이 없으면 다른 공항 값을 끌어오지 않고 비워 둔다
+  const no = parse(DEMO.replace(/^2\. COMPANY RADIO : 130.*\n/m, '')); eq(cf(no)[0].radio, null); assert.ok(renderCoFreq(cf(no), no.notams).includes('OFP에 COMPANY RADIO 없음'));
+  // 두 줄로 나뉜 값, 이름 없는 값, 주파수 둘, 나눌 수 없는 값
+  deep(cf(parse(DEMO.replace('DEMO DEPARTURE/DISPATCH', 'DEMO DEPARTURE/\nDISPATCH')))[0].radio.list, [{ freq: '130.99', call: 'DEMO DEPARTURE/ DISPATCH' }]);
+  deep(splitRadio('132.0MHZ null').list, [{ freq: '132.0', call: '' }]);
+  deep(splitRadio('130.5 DEMO A / 131.65 MHZ DEMO B').list, [{ freq: '130.5', call: 'DEMO A' }, { freq: '131.65', call: 'DEMO B' }]);
+  deep(splitRadio('DEMO A 130.5 DEMO B 131.65'), { raw: 'DEMO A 130.5 DEMO B 131.65', list: [] });
+  deep(splitRadio('TEL 02-1234-5678').list, []);
+  // 교신을 다룬 회사 공지만 붙인다
+  const co = parse(DEMO.replace('[DEST]WIII/', '◼ COMPANY ADVISORY\n1. 01JAN30 00:00 - UFN RKSI COAD98/30\n CONTACT POINT\n CO.RADIO : 130.88 MHZ, CALL SIGN : DEMO <OPS>\n2. 01JAN30 00:00 - UFN RKSI COAD99/30\n DEMO DEICING INFO\n[DEST]WIII/'));
+  deep(cf(co)[0].coad.map(x => x.id), ['COAD98/30']); assert.ok(renderCoFreq(cf(co), co.notams).includes('DEMO &lt;OPS&gt;'));
 });
