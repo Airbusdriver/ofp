@@ -24,7 +24,7 @@ export const jeppStore = {
     this.data = x; try { await navigator.storage?.persist?.(); } catch { }
     return `Jeppesen 자료 ${Object.keys(x.states).length}개 나라 불러옴 (${x.made})`;
   },
-  async img(p) { return await tx('readonly', s => s.get(`jeppimg:${p}`)) || (await tx('readonly', s => s.get('jeppimg')))?.[p] || null; }, // 뒤는 v1.55 이전에 저장한 자료
+  async img(p) { return await tx('readonly', s => s.get(`jeppimg:${p}`)) || (await tx('readonly', s => s.get('jeppimg')))?.[p] || null; }, // 뒤는 v1.56 이전에 저장한 자료
   async clear() { await tx('readwrite', s => { s.delete('jeppimg'); s.delete(IMGS); return s.delete('jepp'); }); this.data = null; },
 };
 /** 공항의 나라 자료. ICAO 앞 글자가 가장 길게 맞는 나라를 고른다. 없으면 null */

@@ -43,6 +43,7 @@ import { acftInfo, renderAcft } from './acft.js';
 import { tabStore, isTabFile, renderTabs, bindTabs, tabLabel } from './fcomtab.js';
 import { findGate, fetchGates, gateHtml, gateBarHtml, gateBarInfo, autoMsg, pickGate, gateField, apiGate } from './gate.js';
 import { parseRegCheck, renderRegCheck } from './regcheck.js';
+import { asrOfp } from './asr.js';
 import { parseCoFreq, renderCoFreq } from './cofreq.js';
 import { renderMap, bindMap } from './map-view.js';
 import { airportList, surfaceOf, AP_SECTS } from './airmap.js';
@@ -54,7 +55,7 @@ import { trStore } from './trfile.js';
 import { initAddons } from './addons.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.entry.mjs', import.meta.url).href;
-const APP_VERSION = '1.56.0';
+const APP_VERSION = '1.57.0';
 const $ = s => document.querySelector(s);
 
 /* ---------- 저장소 (실패해도 동작) ---------- */
@@ -115,7 +116,14 @@ function addonOfp() {
   const typed = v => (v == null || v === '' ? null : parseOff(v));
   const off = destKR ? (depKR ? 540 : typed(f.depOff)) : typed(f.destOff) ?? state.bf?.destOff ?? null;
   const to = fmtZ(ctx.etd, false).slice(0, 4);
-  return { key: [tkoKey(ofp), to, ofp.flightMin].join('|'), flight: ofp.flight || '', route: `${ofp.dep || ''}→${ofp.dest || ''}`, to, tko, ft: ofp.flightMin, off };
+  return { key: [tkoKey(ofp), to, ofp.flightMin].join('|'), flight: ofp.flight || '', route: `${ofp.dep || ''}→${ofp.dest || ''}`, to, tko, ft: ofp.flightMin, off, asr: addonAsr() };
+}
+// ASR 초안에 채울 값. 읽지 못해도 다른 도구는 그대로 쓴다
+function addonAsr() {
+  try {
+    const { ofp, ctx } = state.R, fr = state.rg?.fpl?.find(x => x.reg);
+    return asrOfp({ ofp, ctx, pax: state.fu?.pax, reg: state.mel?.reg || state.rg?.ofpReg || fr?.reg, type: state.bf?.acType, takeoff: validHHMM(state.tko || '') ? ctx.etd : null });
+  } catch (e) { console.error('ASR 값 읽기 실패', e); return null; }
 }
 const addons = initAddons({ ofp: addonOfp, theme: () => theme, onView: shown => { if (!shown) { syncStickyTop(); updFirBar(); } } });
 

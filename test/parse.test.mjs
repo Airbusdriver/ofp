@@ -15,6 +15,8 @@ import { parseCont3 } from '../cont3.js';
 import { compareRoutes } from '../route.js';
 import { parseRegCheck } from '../regcheck.js';
 import { parseCoFreq, splitRadio, renderCoFreq } from '../cofreq.js';
+import { asrOfp, asrFlight } from '../asr.js';
+import { readTime, spotAt, autoOf, isBlank } from '../addon/asr/calc.js';
 import { parseBrief } from '../brief.js';
 import { acftInfo } from '../acft.js';
 import { parseSecy, levelFor } from '../secy.js';
@@ -197,4 +199,22 @@ test('COMPANY RADIO: 출발·도착 공항의 주파수와 콜사인', () => {
   // 교신을 다룬 회사 공지만 붙인다
   const co = parse(DEMO.replace('[DEST]WIII/', '◼ COMPANY ADVISORY\n1. 01JAN30 00:00 - UFN RKSI COAD98/30\n CONTACT POINT\n CO.RADIO : 130.88 MHZ, CALL SIGN : DEMO <OPS>\n2. 01JAN30 00:00 - UFN RKSI COAD99/30\n DEMO DEICING INFO\n[DEST]WIII/'));
   deep(cf(co)[0].coad.map(x => x.id), ['COAD98/30']); assert.ok(renderCoFreq(cf(co), co.notams).includes('DEMO &lt;OPS&gt;'));
+});
+
+test('ASR: OFP 값, 시각 읽기, 이륙시간이 있을 때만 위치·고도', () => {
+  const mk = (r, takeoff) => asrOfp({ ofp: r.ofp, ctx: r.ctx, pax: parseFuel(r.T, r.ofp).pax, reg: 'HL0000', type: 'A359', takeoff }), o = mk(R, null), T0 = Date.UTC(2030, 0, 15, 1);
+  deep(o.v, { date: '2030-01-15', flt: 'KE9901', reg: 'HL0000', type: 'A359', dep: 'RKSI / ICN', dest: 'WIII / CGK', std: '0100', sta: '0800', seat: '0/28/0/283', pax: '0/20/0/200' });
+  deep(['KAL0436', 'AAR541', 'KAL084D', 'XYZ12', ''].map(asrFlight), ['KE436', 'OZ541', 'KE84D', 'XYZ12', '']);
+  eq(asrOfp({ ofp: { ...ofp, etd: null }, ctx: R.ctx }).v.std, undefined); eq(asrOfp({ ofp, ctx: R.ctx, pax: { cls: [{ c: 'FIRST', n: 0, cap: 0 }] } }).v.pax, undefined);
+  // 시각: 날짜가 없으면 가장 가까운 날짜, 해가 바뀌는 비행
+  eq(utc(readTime('0230', T0)), '2030-01-15T02:30'); eq(utc(readTime('2350', T0)), '2030-01-14T23:50');
+  eq(utc(readTime('01-01 0010', Date.UTC(2029, 11, 31, 22))), '2030-01-01T00:10'); for (const x of ['', '2575', '13-40 0100', '02-30 0100', '812']) eq(readTime(x, T0), null, x);
+  // 위치·고도: 이륙시간 없음 / 상승 중 / 순항 / 지점 위 / 이륙 전·도착 후
+  const at = m => spotAt({ ...o, takeoff: T0 }, T0 + m * 60000);
+  deep(spotAt(o, T0 + 75 * 60000), {}); deep(at(-1), {}); deep(at(421), {}); eq(at(20).alt, undefined); assert.match(at(20).pos, /^TESTA → TESTB, TESTA에서 \d+NM$/);
+  const m = at(75); deep([m.alt, m.altU], ['350', 'FL']); const nm = +/DEMOA에서 (\d+)NM/.exec(m.pos)[1]; assert.ok(nm > 125 && nm < 140, m.pos); eq(at(60).pos, 'DEMOA'); eq(at(120).alt, '370');
+  // 발생 시간을 고치면 위치도 그 시각으로, 직접 입력이면 자동 값 없음
+  const d = { man: false, now: T0 + 75 * 60000, edit: {}, ofp: { ...o, takeoff: T0 } }; eq(autoOf(d).time, '01-15 0215'); eq(autoOf(d).pos, m.pos);
+  eq(autoOf({ ...d, edit: { time: '0200' } }).pos, 'DEMOA'); eq(autoOf({ ...d, edit: { time: 'x' } }).pos, undefined); deep(autoOf({ ...d, man: true }), {});
+  eq(isBlank({ now: null, edit: { a: ' ' } }), true); eq(isBlank({ now: null, edit: { a: '1' } }), false);
 });
