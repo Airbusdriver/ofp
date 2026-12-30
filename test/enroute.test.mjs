@@ -51,3 +51,12 @@ test('Jeppesen 한글 번역: 원문이 바뀌면 다시 번역 필요, 형식 �
   const f = s => ({ format: 'jepp-rules-v1', made: '2030-01-01', states: { KR: s } }); assert.ok(checkJepp(f(mk({ 'D-1': 'x' }))));
   for (const bad of [{ t: 1, src: [['a', 'b']] }, { t: 'a', src: [] }, { t: 'a', lv: 'X', w: 'b', src: [['a', 'b']] }, { t: 'a', lv: 'M', src: [['a', 'b']] }, { t: 'a', s: [1], src: [['a', 'b']] }]) assert.throws(() => checkJepp(f(mk({ 'D-1': 'x' }, [bad]))));
 });
+
+test('AIP 카드: 다음 판이 함께 있으면 비행 시각에 맞는 판을 고른다', () => {
+  const ed = (from, to, n) => ({ icao: 'RKSI', cc: 'KR', kind: 'cards', name: '가상', ed: from.slice(0, 10), from, to, dep: [{ name: n, cards: [] }], arr: [] }), at = s => Date.parse(s);
+  const A = { ...ed('2030-01-01T16:00Z', '2030-01-29T16:00Z', '이전'), next: [ed('2030-01-29T16:00Z', '2030-02-26T16:00Z', '다음')] }, d = checkBundle({ format: 'aip-cards-bundle-v1', index: { airports: { RKSI: 'v' } }, airports: { RKSI: A } });
+  const pick = etd => rulesPair(d, { dep: 'RKSI' }, { etd })[0];
+  assert.equal(pick(at('2030-01-29T15:59Z')).a.dep[0].name, '이전'); assert.equal(pick(at('2030-01-29T16:00Z')).a.dep[0].name, '다음'); assert.equal(pick(at('2030-02-10T00:00Z')).v, 'ok'); assert.equal(pick(null).a.dep[0].name, '이전');
+  assert.equal(pick(at('2030-04-01T00:00Z')).v, 'bad'); assert.match(renderRules(d, [pick(at('2030-02-10T00:00Z'))], rulesUi(), ''), /비행일에 맞는 판을 골랐습니다\. 29 JAN 2030 1600Z \(한국 1\/30 0100\)부터 시행되는 새 판입니다/);
+  assert.throws(() => checkBundle({ format: 'aip-cards-bundle-v1', index: { airports: { RKSI: 'v' } }, airports: { RKSI: { ...A, next: [ed('2030-01-01T16:00Z', '2030-02-26T16:00Z', 'x')] } } }));
+});

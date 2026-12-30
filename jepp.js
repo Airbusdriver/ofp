@@ -14,17 +14,18 @@ export function checkJepp(d) {
   if (!s || !s.length || !s.every(x => Array.isArray(x.prefix) && Array.isArray(x.pages) && x.pages.every(okPage) && Array.isArray(x.cmp) && x.cmp.every(okRow) && okKo(x.ko))) throw new Error('Jeppesen 자료 파일이 아니거나 형식이 다릅니다');
   return d;
 }
+const IMGS = typeof IDBKeyRange === 'undefined' ? null : IDBKeyRange.bound('jeppimg:', 'jeppimg;'); // 쪽마다 따로 둔 그림(전부 합치면 수십 MB라 펼친 쪽만 읽는다)
 export const jeppStore = {
   data: null,
   async load() { try { const d = await tx('readonly', s => s.get('jepp')); this.data = d ? checkJepp(d) : null; } catch (e) { console.warn('Jeppesen 자료 읽기 실패', e); this.data = null; } return this.data; },
   async put(d) {
     const { img = {}, ...x } = checkJepp(d);
-    try { await tx('readwrite', s => { s.put(img, 'jeppimg'); return s.put(x, 'jepp'); }); } catch (e) { throw new Error(`기기에 저장하지 못했습니다 (${e.message || e})`); }
+    try { await tx('readwrite', s => { s.delete('jeppimg'); s.delete(IMGS); for (const [p, b] of Object.entries(img)) s.put(b, `jeppimg:${p}`); return s.put(x, 'jepp'); }); } catch (e) { throw new Error(`기기에 저장하지 못했습니다 (${e.message || e})`); }
     this.data = x; try { await navigator.storage?.persist?.(); } catch { }
     return `Jeppesen 자료 ${Object.keys(x.states).length}개 나라 불러옴 (${x.made})`;
   },
-  async img(p) { return (await tx('readonly', s => s.get('jeppimg')))?.[p] || null; },
-  async clear() { await tx('readwrite', s => { s.delete('jeppimg'); return s.delete('jepp'); }); this.data = null; },
+  async img(p) { return await tx('readonly', s => s.get(`jeppimg:${p}`)) || (await tx('readonly', s => s.get('jeppimg')))?.[p] || null; }, // 뒤는 v1.55 이전에 저장한 자료
+  async clear() { await tx('readwrite', s => { s.delete('jeppimg'); s.delete(IMGS); return s.delete('jepp'); }); this.data = null; },
 };
 /** 공항의 나라 자료. ICAO 앞 글자가 가장 길게 맞는 나라를 고른다. 없으면 null */
 export function jeppState(d, icao) {

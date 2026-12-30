@@ -22,6 +22,7 @@ export async function tx(mode, fn) {
 
 export const isRulesFile = s => s.slice(0, 80).includes('"aip-cards-bundle-v1"');
 const okAirport = (k, a) => a && a.icao === k && /^[A-Z]{4}$/.test(k) && Number.isFinite(Date.parse(a.from)) && Number.isFinite(Date.parse(a.to))
+  && (a.next === undefined || Array.isArray(a.next) && a.next.every(b => okAirport(k, b) && Date.parse(b.from) > Date.parse(a.from)))
   && (a.kind === 'raw' ? typeof a.text === 'string' : a.kind === 'cards' && [a.dep, a.arr].every(x => Array.isArray(x) && x.every(p => Array.isArray(p.cards))));
 /** 형식이 하나라도 다르면 통째로 거절한다(이전 자료를 그대로 쓴다) */
 export function checkBundle(d) {
@@ -69,10 +70,15 @@ export function validity(from, to, t) {
   if (t < a - DAY || t >= b + DAY) return 'bad';
   return t < a + DAY || t >= b - DAY ? 'edge' : 'ok';
 }
+/** 다음 판 카드가 함께 있으면(a.next) 비행 시각에 맞는 판을 고른다. 시각을 모르면 지금 판 */
+export function pickEdition(a, t) {
+  const l = a ? [a, ...(a.next || [])] : [], i = t == null ? 0 : Math.max(0, l.findLastIndex(x => t >= Date.parse(x.from)));
+  return l.length ? { ...l[i], eds: l.map((x, j) => ({ from: x.from, on: j === i })) } : null;
+}
 export const allCards = l => (l || []).flatMap(p => p.cards);
 /** 탭에 표시할 두 공항. t: 출발은 ETD, 도착은 ETA */
 export function rulesPair(d, ofp, ctx) {
-  return [['dep', '출발', ofp.dep, ctx.etd], ['arr', '도착', ofp.dest, ctx.eta]].filter(x => x[2]).map(([k, role, icao, t]) => { const a = d?.airports[icao] || null; return { k, role, icao, t, a, v: a ? validity(a.from, a.to, t) : '' }; });
+  return [['dep', '출발', ofp.dep, ctx.etd], ['arr', '도착', ofp.dest, ctx.eta]].filter(x => x[2]).map(([k, role, icao, t]) => { const a = pickEdition(d?.airports[icao], t); return { k, role, icao, t, a, v: a ? validity(a.from, a.to, t) : '' }; });
 }
 export function rulesCount(d, pair, jepp = false) {
   if (!d) return jepp ? 'JEPP' : '없음';
