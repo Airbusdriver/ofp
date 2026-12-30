@@ -147,6 +147,23 @@ await step('도구: 휴식 플래너·편명 검색기가 열린다', async () =
   await f.click('#addbox summary'); await f.fill('#apfx', '아시아나'); await f.fill('#anum', '9999'); await f.fill('#aroute', 'ICN-NRT'); await f.click('#addbtn'); assert.match(await f.innerText('#mine'), /OZ 9999/);
   assert.deepEqual(errs, []); await c.close();
 });
+await step('OEB·TAB: 불러오기, 기번별 표시, 요약·원본, 다시 그려도 펼친 상태 유지, 다른 기번·잘못된 파일, 유지·지우기', async () => {
+  const { c, g, errs } = await open(); let msg = ''; g.on('dialog', d => { msg = d.message(); d.accept().catch(() => { }); });
+  const said = async re => { for (let i = 0; i < 50 && !re.test(msg); i++) await g.waitForTimeout(100); assert.match(msg, re); }; // WebKit은 알림 이벤트가 화면보다 늦게 온다
+  assert.match(await g.innerText('.ft-n'), /불러온 데이터 없음/);
+  const im = await g.evaluate(() => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; const u = c.toDataURL('image/webp'); return u.startsWith('data:image/webp') ? u : 'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA'; });
+  const it = (k, id, ac) => ({ k, id, sys: k === 'OEB' ? 'OEB9' : 'DEMO', t: `DEMO ${id}`, ko: `가상 항목 ${id}`, dt: '01 JAN 30', ref: 'DSC-00', ac, s: ['가상 상황'], a: ['가상 조치 <b>'], im: [{ p: 7, w: 40, h: 30, d: im }] });
+  const pack = o => ({ name: 'x_tab.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'ofp-tab-v1', rev: '99', issue: '01 JAN 30', made: '2030-01-01', fleet: ['HL0000', 'HL0001'], items: [it('OEB', '1', null), it('TAB', '2', ['HL0000']), it('TAB', '3', ['HL0001']), it('TAB', '4', null)], ...o })) });
+  await g.setInputFiles('#trFile', pack()); await g.waitForSelector('.ft'); await said(/OEB 1건, TAB 3건/);
+  assert.deepEqual(await g.$$eval('.ft details[data-ft]', e => e.map(x => x.dataset.ft)), ['1', '2', 'all', '4'], '다른 기번 항목은 없음');
+  await g.click('[data-ft="2"] summary'); assert.match(await g.innerText('[data-ft="2"]'), /적용: HL0000[\s\S]*상황[\s\S]*가상 상황[\s\S]*조치[\s\S]*가상 조치 <b>[\s\S]*원본/); await g.waitForFunction(() => document.querySelector('[data-ft="2"] .ft-im').src.startsWith('data:image/webp')); assert.equal(await g.getAttribute('[data-ft="1"] .ft-im', 'src'), null, '펼치기 전에는 그림을 넣지 않음');
+  await g.fill('#tko', '0130'); await g.waitForFunction(() => document.querySelector('[data-ft="2"]').open && document.querySelector('[data-ft="2"] .ft-im').src); assert.ok(!await g.evaluate(() => document.querySelector('[data-ft="1"]').open));
+  await g.setInputFiles('#trFile', pack({ items: [{ ...it('TAB', '2', null), im: [{ p: 1, w: 1, h: 1, d: 'https://example.com/x.webp' }] }] })); await said(/손상/);
+  await g.reload(); await g.click('#btnLast'); await g.waitForSelector('.ft [data-ft="1"]');
+  await g.setInputFiles('#trFile', pack({ fleet: ['HL0001'] })); await g.waitForFunction(() => /적용 기번이 아닙니다/.test(document.querySelector('.ft-n')?.innerText || '')); assert.equal(await g.locator('.ft-one').count(), 0);
+  await g.evaluate(() => document.querySelector('#sClearFt').click()); await g.waitForFunction(() => /불러온 데이터 없음/.test(document.querySelector('.ft-n')?.innerText || ''));
+  assert.deepEqual(errs, []); await c.close();
+});
 await step('WX 탭 ATIS: 키 저장, 공항 코드만 요청, 표시, 끊김·잘못된 키', async () => {
   const { c, g, errs } = await open(), reqs = []; let mode = 'ok';
   await g.route('https://api.airframes.io/**', r => {

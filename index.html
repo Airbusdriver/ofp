@@ -64,6 +64,16 @@ input.tko::placeholder{color:var(--muted);opacity:.8;font-weight:400}
 .tabdet .tabsrc{font-size:12px;color:var(--muted)}.tabdet .tabko{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:13px}
 .actab-row .acl{color:var(--muted);font-size:12px;min-width:2.2em}
 .actab{display:inline-block;font:700 13px/1.2 Arial,Helvetica,sans-serif;letter-spacing:.2px;color:#000;background:#fff;border:2px solid #000;padding:4px 10px;white-space:nowrap}
+/* OEB·TAB (fcomtab.js) */
+.ft,.ft-n{font-size:13px}.ft-n{color:var(--muted);margin:4px 0}.ft-n .acl,.ft-all>summary .acl{font-size:12px;color:var(--muted);min-width:2.2em}
+.ft-one>summary{min-height:44px;padding:4px 0}.ft-t{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;flex:1;min-width:0}.ft-one .actab{white-space:normal}.ft-one .tabmore,.ft-all .tabmore{white-space:nowrap;flex:none}
+.actab.oeb{background:#000;color:#fff}html.dark .actab.oeb{border-color:#fff}.ft-ko{font-size:13px;color:var(--ink)}.ft-all .ft-ko{color:var(--muted)}
+.ft-all{margin:2px 0 4px}.ft-all>summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none}.ft-all>summary::-webkit-details-marker{display:none}.ft-all>summary .tabmore{font-size:13px;color:var(--acc)}
+.ft-all>summary .tabmore.c,.ft-all[open]>summary .tabmore.o{display:none}.ft-all[open]>summary .tabmore.c{display:inline}.ft-all>.ft-one{padding-left:10px;border-left:2px solid var(--line)}
+.ft-all .ft-one:not([open]) .tabmore.c,.ft-all .ft-one[open] .tabmore.o{display:none}.ft-all .ft-one:not([open]) .tabmore.o{display:inline}
+.ft-act li{font-weight:600}.ft-im{display:block;width:100%;max-width:820px;height:auto;background:#fff;border:1px solid var(--line)}html.night .ft-im{filter:invert(1) sepia(1) saturate(9) hue-rotate(-45deg) brightness(.7)}
+html.night .actab.oeb{background:var(--ink);color:#000}
+@media(max-width:640px){.ft-one .tabdet{margin-left:0}}
 html.night .actab{color:var(--ink);background:#000;border-color:var(--ink)}
 .acdet{margin:2px 0 8px}.acdet summary{cursor:pointer;font-size:13px;color:var(--acc);min-height:32px;line-height:32px}
 .actbl{border-collapse:collapse;margin:6px 0;font:13px var(--mono)}.actbl th,.actbl td{border:1px solid var(--line);padding:4px 10px;text-align:right}.actbl th{color:var(--muted);font-weight:600}.actbl td:first-child,.actbl th:first-child{text-align:left}
@@ -696,6 +706,11 @@ html.night .tl-bar i{background:#2a100c}html.night .tl-bar i.r{background:#a83a2
   <div class="frm">
     <div class="h">MEL/CDL 탭에 조건·절차를 표시할 때 쓰는 파일(.json)입니다. MEL과 CDL 파일을 함께 선택할 수 있습니다. 이 기기에만 저장되며, 매뉴얼이 개정되면 새 파일로 바꿔 주세요.</div>
     <span class="note" id="melInfo"></span><span><button id="sImportMel" type="button">MEL·CDL 불러오기</button> <button id="sClearMel" type="button">지우기</button></span>
+  </div>
+  <h3 style="margin:18px 0 8px">OEB·TAB 데이터</h3>
+  <div class="frm">
+    <div class="h">정보줄에 이 기번의 OEB·TAB를 표시할 때 쓰는 파일(.json)입니다. 이 기기에만 저장되며, FCOM이 개정되면 새 파일로 바꿔 주세요.</div>
+    <span class="note" id="ftInfo"></span><span><button id="sImportFt" type="button">OEB·TAB 불러오기</button> <button id="sClearFt" type="button">지우기</button></span>
   </div>
   <h3 style="margin:18px 0 8px">Best Practice</h3>
   <div class="frm">

@@ -9,6 +9,9 @@ to-translate.json
 # 회사 MEL·CDL 원문이 담긴 데이터 파일
 *_mel.json
 *_cdl.json
+# FCOM OEB·TAB 데이터와 요약 (회사 매뉴얼 내용)
+*_tab.json
+*_tab_spec.json
 # 위반 주의 카드 (AIP 원문 포함, 비공개 저장소 aip-cards에만 둔다)
 *aip-cards*.json
 # Jeppesen 자료 (회사 매뉴얼 원문)
