@@ -77,7 +77,7 @@ def build(cc,at,src):
         U=used[i]; ko=' '.join([h+' '+x['t']+' '+' '.join(x.get('s',[])) for x,_,_,h in U])
         if any(t for _,t,_,_ in U): continue
         N=lambda s:{n.strip('.,–-').replace(',','') for n in re.findall(r'\d[\d.,]*',s)}
-        d=N(q)-N(ko)
+        d=N(q)-N(ko)-{a+b for a,b in re.findall(r'(\d+)-(\d+)',ko)}  # 줄 끝에서 '-'가 빠진 0430-2120
         if d: bad.append(f'{cc} {i} 숫자 {sorted(d)}')
         c={w for w in words(q) if re.search(r'\d',w) or len(w)<=5}-words(ko)-DROP
         c={w for w in c if w not in ko}
