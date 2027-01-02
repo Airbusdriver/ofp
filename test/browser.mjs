@@ -106,6 +106,19 @@ await step('PA 알림: 도착 40분 전·TOD 팝업, 다시 알림, 완료 유�
   await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#paFix-eta'); assert.equal(await g.inputValue('#paFix-eta'), '0931', '다시 열어도 유지');
   assert.deepEqual(errs, []); await c.close();
 });
+await step('할 일: 지금·다음, 완료, 숨김, ATO 보정, 휴식 계획, 다시 열기, 가로·야간', async () => {
+  const { c, g, errs } = await open(), clock = (h, m) => g.evaluate(([h, m]) => { window.__D0 ??= Date.now.bind(Date); const d = Date.UTC(2030, 0, 15, h, m, 5) - __D0(); Date.now = () => __D0() + d; document.dispatchEvent(new Event('visibilitychange')); }, [h, m]);
+  const txt = () => g.innerText('#todo'), shot = async n => { if (process.env.SHOTTD) await g.screenshot({ path: `${process.env.SHOTTD}-${n}.png`, fullPage: true }); }, wide = () => g.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  await tab(g, 'todo'); assert.match(await txt(), /전체 목록/); await clock(0, 40); assert.match(await txt(), /이륙 0:\d\d 전[\s\S]*다음 · 10분 뒤[\s\S]*ATC clearance 요청/); await shot(0);
+  await clock(3, 10); await g.evaluate(() => document.querySelector('#paDlg')?.close?.()); assert.match(await txt(), /이륙시간을 입력하지 않아[\s\S]*다음 · 20분 뒤/); await g.fill('#tko', '0100'); await g.waitForFunction(() => /입력한 이륙시간/.test(document.querySelector('#todo').innerText)); await shot(1);
+  const ck = g.locator('#todo .td-l .td-ck:not([disabled])').first(), id = await ck.getAttribute('data-tdid'); await ck.click(); assert.ok(await g.evaluate(i => !!JSON.parse(localStorage.getItem('nf.todo')).done[i], id));
+  await g.click('#todo [data-tdk="fir"]'); assert.doesNotMatch(await txt(), /VHHK.*진입/); await g.click('#todo [data-tdk="fir"]'); assert.match(await txt(), /VHHK.*진입/);
+  await g.click('#todo [data-td="map"]'); await g.waitForSelector('#mpLive'); if (!await g.isVisible('#lvFix')) await g.click('#lvAto'); await g.selectOption('#lvFix', { label: await g.$eval('#lvFix', e => [...e.options].find(o => /DEMOB/.test(o.textContent)).textContent) }); await g.fill('#lvAtoIn', '0237'); await g.click('#lvSet');
+  await tab(g, 'todo'); assert.match(await txt(), /ATO DEMOB 0237Z \(\+7분\)[\s\S]*0337Z/); await g.click('#todo [data-td="rest"]'); await g.waitForFunction(() => /휴식 시각은 교대 휴식 플래너의 값/.test(document.querySelector('#todo').innerText)); await g.click('#todo [data-td="all"]'); assert.match(await txt(), /휴식 (교대|시작)/); assert.deepEqual(await g.$$eval('#tabs .tl', l => l.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)), [], '탭 이름이 잘리지 않는다'); await shot(2);
+  await g.click('#todo [data-td="past"]'); await g.setViewportSize({ width: 1180, height: 820 }); await g.evaluate(() => document.documentElement.classList.add('night')); await shot(3); assert.equal(await wide(), 0); await g.setViewportSize({ width: 390, height: 800 }); await shot(4); assert.equal(await wide(), 0);
+  await g.setViewportSize({ width: 820, height: 1180 }); await g.reload(); await g.click('#btnLast'); await g.waitForSelector('#tabs button'); await tab(g, 'todo'); await g.waitForFunction(() => /플래너의 값/.test(document.querySelector('#todo').innerText));
+  assert.deepEqual(errs, []); await c.close();
+});
 await step('clearance 요청 알림: ETD·TOBT 기준, 완료, 이륙 뒤 숨김, 자료 갱신, 자료 없는 공항', async () => {
   const { c, g, errs } = await open(), clock = (h, m) => g.evaluate(([h, m]) => { window.__D0 ??= Date.now.bind(Date); const d = Date.UTC(2030, 0, 15, h, m, 5) - __D0(); Date.now = () => __D0() + d; document.dispatchEvent(new Event('visibilitychange')); }, [h, m]);
   const shown = () => g.isVisible('#paDlg'), dlg = () => g.innerText('#paDlg');
