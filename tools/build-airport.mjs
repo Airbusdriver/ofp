@@ -7,6 +7,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { applyFix, fixFile, say } from './fix-airport.mjs';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'airports');
 export const query = ic => `[out:json][timeout:120];area["icao"="${ic}"]->.a;(way(area.a)["aeroway"~"^(runway|taxiway|taxilane|apron|terminal|parking_position)$"];relation(area.a)["aeroway"~"^(apron|terminal)$"];node(area.a)["aeroway"="parking_position"];);out geom;`;
 
@@ -55,7 +56,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let j;
   if (file) j = JSON.parse(fs.readFileSync(file, 'utf8'));
   else { const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'User-Agent': 'ofp-summary-build/1.0 (+https://github.com/Airbusdriver/ofp)' }, body: new URLSearchParams({ data: query(icao) }) }); if (!r.ok) throw new Error(`Overpass ${r.status}`); j = await r.json(); }
-  const o = convert(icao, j), f = path.join(dir, `${icao}.js`);
+  const o = convert(icao, j);
+  if (fs.existsSync(fixFile(icao))) console.log(`${icao}: ${say(applyFix(o, JSON.parse(fs.readFileSync(fixFile(icao), 'utf8'))))}`);
+  const f = path.join(dir, `${icao}.js`);
   fs.writeFileSync(f, `// ${icao} 공항 지도 — ${o.credit}, ${o.date} 기준. 참고용(공식 항공 데이터 아님)\nexport default ${JSON.stringify(o)};\n`);
   const named = o.twy.filter(t => t.ref).length;
   console.log(`${icao}: 활주로 ${o.rwy.map(r => r.ref).join(' ')} · 유도로 ${o.twy.length}(이름 있음 ${named}) · 주기장 ${o.stand.length} · ${(fs.statSync(f).size / 1024).toFixed(0)}KB`);
