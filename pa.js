@@ -86,6 +86,8 @@ export function initPa(get, clr, store) {
   document.addEventListener('visibilitychange', tick); addEventListener('pageshow', tick);
   return {
     tick,
+    /** '할 일' 탭이 읽는 값: 알림 시각과 완료 여부 */
+    peek() { const x = curC(), t = cur(); return { clr: x && x.t ? { icao: x.icao, ref: x.r.ref, t: x.t, done: !!cs.c.done } : null, t, fixEta: !!(t && st.eta), fixTod: !!(t && st.tod), todDone: !!(t && st.t.done), arrDone: !!(t && st.a.done) }; },
     bar() {
       const x = curC(), rex = x ? ` <button type="button" class="mini" id="paRe-c"${cs.c.done ? '' : ' hidden'}>다시 켜기</button>` : '';
       const one = (id, ph, v, tip, n = 4) => `<input id="${id}" class="tko${v ? ' set' : ''}" type="text" inputmode="numeric" maxlength="${n}" autocomplete="off" placeholder="${ph}" value="${v}" aria-label="${tip}" title="${tip}">`;

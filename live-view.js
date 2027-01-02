@@ -31,7 +31,7 @@ export function bindLive(root, M, lv, H, V) {
 
   const base = () => baseOf(T, H.takeoff, lv.ato), end = T[T.length - 1];
   const say = (t, bad) => { msg.textContent = t || ''; msg.classList.toggle('bad', !!bad); };
-  // 지점 예상 통과 시각: 통과 기록이 있으면 그 지점부터 뒤만 다시 계산한다 (지도 탭에서만)
+  // 지점 예상 통과 시각: 통과 기록이 있으면 그 지점부터 뒤만 다시 계산한다 (지도 탭과 할 일 탭만)
   const eto = i => (lv.ato && i >= lv.ato.i ? lv.ato.t + (T[i].cum - T[lv.ato.i].cum) * MIN : M.pts[i].eto);
   let now = null, cur = null;
 
@@ -125,7 +125,7 @@ export function bindLive(root, M, lv, H, V) {
     if (ck.err) { asked = ''; return say(ck.err, true); }
     if (ck.ask && asked.split('|')[0] !== String(i) || ck.ask && Math.abs(+asked.split('|')[1] - Math.floor(t / MIN)) > 1) { asked = key; return say(ck.ask, true); }
     asked = ''; touched = false; lastFix = -1; atoIn.value = '';
-    lv.ato = { i, name: p.name, cum: p.cum, t }; H.save(); after(`${p.name} ${Z(t)} 통과로 보정했습니다. 지도 탭에만 적용됩니다.`);
+    lv.ato = { i, name: p.name, cum: p.cum, t }; H.save(); after(`${p.name} ${Z(t)} 통과로 보정했습니다. 지도와 할 일 탭에 적용됩니다.`);
   }
   const after = t => { $('lvClr').hidden = !lv.ato; labels(); say(t); tick(); V.redraw(); };
   $('lvPass').onclick = () => apply(Date.now());

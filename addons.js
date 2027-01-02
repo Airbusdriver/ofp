@@ -32,7 +32,7 @@ export function initAddons(hooks) {
     const id = Object.keys(frames).find(k => frames[k].contentWindow === e.source);
     if (!id) return;
     if (e.data.type === 'nf-ready') push(id);
-    if (id === 'rest' && e.data.type === 'rest-plan') { rest = e.data; if (on && cur === 'home') drawHome(); }
+    if (id === 'rest' && e.data.type === 'rest-plan') { rest = e.data; if (on && cur === 'home') drawHome(); hooks.onRest?.(); }
   });
 
   function drawHome() {
@@ -68,6 +68,9 @@ export function initAddons(hooks) {
   nav.onclick = pick; home.onclick = pick;
   return {
     show, hide,
+    loadRest() { load('rest'); push('rest'); }, // 화면을 바꾸지 않고 플래너 값만 받는다
+    /** 플래너 값: 아직 안 받았으면 null, 이 OFP의 값이 아니면 [] */
+    restRows() { const o = hooks.ofp(); return !rest ? null : o && rest.key === o.key ? rest.rows : []; },
     sync() { for (const id in frames) push(id); if (on) draw(); }, // OFP·이륙시간·화면 모드가 바뀌면 부른다
     print() { if (!on || cur === 'home') return false; const w = frames[cur].contentWindow; w.focus(); w.print(); return true; },
   };
