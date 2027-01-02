@@ -15,6 +15,24 @@ export const query = ic => `[out:json][timeout:120];area["icao"="${ic}"]->.a;(wa
 // RKSI 208~215: 제2터미널 서쪽 끝 게이트인데 OSM에는 1.7km가량 떨어진 곳에 있음 (2026-12-28 확인)
 const DROP_STAND = { RKSI: ['208', '209', '210', '211', '212', '213', '214', '215'] };
 
+// OSM 관계(multipolygon)는 외곽선을 여러 조각으로 나눠 준다. 끝점이 같은 조각을 이어 한 바퀴로 만든다
+// (하나씩 닫아 그리면 건물이 삼각형처럼 깨진다 — RKSI 제2터미널, v1.60.0). 입력·출력은 enc 형식
+export function joinRings(list) {
+  const dec = p => { const o = []; let x = 0, y = 0; for (let i = 0; i < p.length; i += 2) o.push([x += p[i], y += p[i + 1]]); return o; };
+  const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= 2, end = p => p[p.length - 1], ring = p => same(p[0], end(p)); // 0.2m
+  const out = [], open = [];
+  for (const e of list) { const p = dec(e); if (ring(p)) out.push(e); else open.push(p); }
+  while (open.length) {
+    let p = open.shift();
+    while (!ring(p)) {
+      const i = open.findIndex(q => same(end(p), q[0]) || same(end(p), end(q))); if (i < 0) break;
+      const q = open.splice(i, 1)[0]; p = p.concat((same(end(p), q[0]) ? q : q.reverse()).slice(1));
+    }
+    out.push(p.flatMap((z, i) => i ? [z[0] - p[i - 1][0], z[1] - p[i - 1][1]] : z));
+  }
+  return out;
+}
+
 export function convert(icao, j) {
   const el = j.elements || [], all = [];
   for (const e of el) { if (e.type === 'node') all.push([e.lat, e.lon]); for (const g of e.geometry || []) if (g) all.push([g.lat, g.lon]); }
@@ -41,6 +59,7 @@ export function convert(icao, j) {
     else if (a === 'apron') out.apron.push(enc(g));
     else if (a === 'terminal') out.bld.push(enc(g));
   }
+  out.apron = joinRings(out.apron); out.bld = joinRings(out.bld);
   return out;
 }
 export function writeManifest() {
