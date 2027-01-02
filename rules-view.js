@@ -50,7 +50,9 @@ const jrev = p => [p.d ? `개정 ${p.d}` : '개정일 표기 없음', p.e ? `발
 const src = (head, q) => `<div class="rl-s2"><div class="note">${esc(head)}</div>${q ? `<div lang="en" class="rl-src rl-s">${esc(q)}</div>` : ''}</div>`;
 function row(x, ed, st) {
   const pg = x.j && st.pages.find(p => p.p === x.j.p), c = JST[x.st], aip = x.r || x.q;
-  return `<div class="rl-r"><b>${esc(x.k)}</b><div>${c ? `<span class="rl-lv rl-J${c[1]}">${c[0]}</span> ` : ''}${x.st === 'diff' && x.j ? `<div class="rl-ab"><span>AIP</span><b>${esc(x.v)}</b><span>JEPP</span><b>${esc(x.j.v)}</b></div>` : `<span>${esc(x.v)}</span>`}${x.n ? `<div class="rl-nt">${esc(x.n)}</div>` : ''}
+  // 글자보다 원본 표가 나은 항목(순항고도 등)은 카드 자료의 그림을 보여준다. 글자는 그림의 대체 설명이 된다
+  const pic = /^[A-Za-z0-9+/=]+$/.test(x.img || '') ? `<div class="rl-im"><img alt="${esc(`${x.k}: ${x.v}`)}" src="data:image/png;base64,${x.img}"></div>` : '';
+  return `<div class="rl-r${pic ? ' rl-pic' : ''}"><b>${esc(x.k)}</b><div>${c ? `<span class="rl-lv rl-J${c[1]}">${c[0]}</span> ` : ''}${x.st === 'diff' && x.j ? `<div class="rl-ab"><span>AIP</span><b>${esc(x.v)}</b><span>JEPP</span><b>${esc(x.j.v)}</b></div>${pic}` : pic || `<span>${esc(x.v)}</span>`}${x.n ? `<div class="rl-nt">${esc(x.n)}</div>` : ''}
     <div class="rl-two">${aip ? src(`AIP · ${x.r}${ed && !/^SUP/.test(x.r) ? ` · ${ed}판` : ''}`, x.q) : ''}${x.j ? src(`JEPP · ${pg ? `${pg.l} · ${jrev(pg)}` : `원본 ${x.j.p}쪽`}`, x.j.q) : ''}</div></div></div>`;
 }
 const rows = (l, ed, st) => l.map((x, i) => [x, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([x]) => row(x, ed, st)).join('');
@@ -61,8 +63,9 @@ function countryFolds(ui, a, t, st, jd) {
   const old = t != null && c.to && t >= Date.parse(c.to), foot = `<div class="rl-r note">${esc(c.src || '')}${old ? ' · 비행일에는 새 판이 시행 중이므로 다시 확인하세요' : ''}${st ? ` · JEPP 대조 ${esc(jd.cmpAt || jd.made)}` : ''}</div>`;
   const loc = mergeJepp(c.local, st), dif = mergeJepp(c.diff, st); loc.push(...restJepp(st, new Set([...c.local, ...c.diff].map(x => x.k))));
   const sub = (h, l) => [h, tally(l), old ? '판 확인' : ''].filter(Boolean).join(' · ');
-  return fold(ui, 'loc', `${c.name} 국지절차`, sub(`${loc.length}건`, loc), rows(loc, a.ed, st) + foot) + fold(ui, 'dif', `${c.name}이 ICAO와 다른 점`, sub(`운항 관련 ${dif.length}건`, dif), rows(dif, a.ed, st) + foot);
+  return fold(ui, 'loc', `${c.name} 국지절차`, sub(`${loc.length}건`, loc), rows(loc, a.ed, st) + foot) + fold(ui, 'dif', `${c.name}${josa(c.name)} ICAO와 다른 점`, sub(`운항 관련 ${dif.length}건`, dif), rows(dif, a.ed, st) + foot);
 }
+const josa = w => (w.charCodeAt(w.length - 1) - 0xAC00) % 28 ? '이' : '가'; // 받침이 있으면 '이', 없으면 '가'
 const OLD = '<span class="rl-lv rl-Jx">다시 번역 필요</span>';
 /** Jeppesen 한글 번역: 주제별 소제목과 항목. shall 등은 의무, should 등은 권고로 원문 낱말과 함께 적는다 */
 function koBody(st, k) {
