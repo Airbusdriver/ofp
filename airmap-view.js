@@ -41,7 +41,7 @@ export async function bindAirMap(root, R, st, hooks) {
     ${drawn ? `<h4 class="am-h">지도에 표시한 NOTAM</h4>${drawn}` : ''}
     ${hard.length ? `<h4 class="am-h">표시하지 못한 NOTAM — 원문 확인</h4>${hard.map(mrow).join('')}` : ''}
     ${weak.length ? `<details class="am-weak"><summary>폐쇄·제한 문구가 없는 활주로·유도로·주기장 NOTAM ${weak.length}건</summary>${weak.map(mrow).join('')}</details>` : ''}
-    <p class="note">브리핑 참고용이며 택시 항법에 쓰지 마세요. 실제 택시는 Jeppesen 차트·AMM과 원문 NOTAM을 기준으로 합니다.${A ? ` 지도: ${esc(A.credit)}, ${esc(A.date || '날짜 모름')} 데이터. 공식 항공 데이터가 아니어서 신설·변경된 유도로가 다를 수 있습니다.` : ''}</p>`;
+    <p class="note">브리핑 참고용이며 택시 항법에 쓰지 마세요. 실제 택시는 Jeppesen 차트·AMM과 원문 NOTAM을 기준으로 합니다.${A ? ` 지도: ${esc(A.credit)}, ${esc(A.date || '날짜 모름')} 데이터${A.fix ? `(일부 유도로·주기장은 차트와 대조해 보정, ${esc(A.fix)})` : ''}. 공식 항공 데이터가 아니어서 신설·변경된 유도로가 다를 수 있습니다.` : ''}</p>`;
   const det = body.querySelector('#amDetail');
   let paintSel = () => {};
   const select = (key, scroll) => { st.sel = st.sel === key ? null : key; show(); paintSel(); if (scroll && st.sel) det.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
