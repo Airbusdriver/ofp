@@ -38,7 +38,7 @@
 OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공은 KOREAN AIR NOTAM PACKAGE 1~3)를 열면 FPL 항로, navlog 지점, 좌표 구역, FIR 진입시각(EET), 통과 고도, D) 운용시간으로 NOTAM을 관련 / 검토 / 제외로 나누고, 원문과 해석을 함께 보여준다. 처리는 모두 기기 안(iPad Safari·Chrome)에서 오프라인으로 한다.
 
 ### 탭 순서
-경로·FIR / 출발·도착·교체 / (SECURITY) / REFILE·ERA / 제외됨 / 전체 / 공항 지도 / BRIEF / AIP/JEPP / BP / 항로 대조 / 지도 / NOTICE / MEL/CDL / WX / INIT / FUEL & LOAD / (3% CONT) / (EDTO) / (REFILE 연료) / SR
+경로·FIR / 출발·도착·교체 / (SECURITY) / REFILE·ERA / 제외됨 / 전체 / 공항 지도 / BRIEF / AIP/JEPP / BP / 항로 대조 / 지도 / 할 일 / NOTICE / MEL/CDL / WX / INIT / FUEL & LOAD / (3% CONT) / (EDTO) / (REFILE 연료) / SR
 (EDTO·REFILE·3% CONT 탭은 해당 비행일 때만, SECURITY 탭은 OFP에 SECY 보안 공지가 있을 때만 보인다. SR 탭은 항상 맨 오른쪽)
 - **처음 탭(v1.22.3, 사용자 결정):** OFP를 열면(새 PDF·'마지막 OFP 다시 열기' 모두) 항로 대조 탭이 먼저 보인다. 이륙시간 입력 등으로 다시 계산할 때는 보던 탭을 유지한다
 - 화면 배치(v1.12.1, 줄 순서 v1.14.1): 탭을 두 줄로 나눈다 — **OFP 줄이 위**(BRIEF ~ SR, v1.22.0부터 BRIEF가 맨 왼쪽), **NOTAM 줄이 아래**(경로·FIR ~ 공항 지도). 줄마다 칸 너비 균등, 탭 이름 아래에 숫자, 버튼 높이 50px(터치). 폭 640px 이하에서는 4열로 줄바꿈. 한 줄에 탭이 11개 이상이면(`.tabbtns.many`) 글자를 12.5px로 줄이고 이름이 길면 두 줄로 나눈다(v1.49.0부터 가로에서도, v1.47.0, AAR512 가로·세로에서 잘림 없음 확인)
@@ -426,6 +426,7 @@ OFP PDF(아시아나 Jeppesen Dataplan + NOTAM PACKAGE 1~3 형식, 대한항공�
 - `bp.js` / `bp-view.js` (BP — Best Practice)
 - `rules.js` / `rules-view.js` (AIP/JEPP — 공항 카드) · `enroute.js` / `enroute-view.js` (경유 FIR) · `jepp.js`(Jeppesen 자료) · `tools/build-jepp.py` · `tools/jepp-ko.py` · `tools/jepp-mkko.py`(한글 번역 넣기)
 - `live.js` / `live-view.js` (지도 탭 항공기 위치)
+- `todo.js` / `todo-view.js` (할 일 탭)
 - `pa.js` (알림 팝업 — clearance 요청·도착 안내방송·TOD) · `clr.js`(공항별 요청 시점) · `tools/fetch-clr.mjs`(AIP 대조) · `data/clr.json`(자동 갱신)
 - `map.js` / `map-view.js` (지도) · `mapdata/` (배경 레이어 파일) · `tools/build-mapdata.mjs` · `aptcoords.js`(공항 좌표 확장표) · `tools/build-aptcoords.mjs`
 - `fcomtab.js`(기번별 OEB·TAB) · `tools/build-tabdata.py`
