@@ -40,6 +40,14 @@ test('추가한 유도로가 이웃 유도로에 이어지고 폐쇄 NOTAM이 �
   }
 });
 
+test('M9·M10 이름을 바로잡고 없어진 유도로·주기장을 지운다', () => {
+  const at = (n, q) => A.twy.some(t => t.ref === n && dist(q, t.p) < 3), [, , x, y] = fix.rename[0];
+  assert.ok(at('M10', [x, y])); assert.ok(!at('M9', [x, y]));
+  assert.equal(closed('TWY M9 CLSD').draw.length, 1);
+  for (const r of fix.dropStands) assert.ok(!A.stand.some(s => s.ref === r), r);
+  for (const [a, b, ref] of fix.drop) assert.ok(!A.twy.some(t => t.ref === (ref || '') && dist([a, b], t.p) < 1), `${a},${b}`);
+});
+
 test('나뉜 건물 외곽선을 한 바퀴로 잇는다', async () => {
   assert.deepEqual(joinRings([[0, 0, 100, 0], [100, 100, 0, -100], [100, 100, -100, 0, 0, -100]]), [[0, 0, 100, 0, 0, 100, -100, 0, 0, -100]]); // 가운데 조각은 방향이 반대
   for (const f of readdirSync(new URL('airports/', ROOT)).filter(f => /^[A-Z]{4}\.js$/.test(f))) for (const p of prepAirport((await import(`../airports/${f}`)).default).bld) assert.ok(Math.hypot(p[0][0] - p.at(-1)[0], p[0][1] - p.at(-1)[1]) < 1, f);
